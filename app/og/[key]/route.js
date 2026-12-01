@@ -1,6 +1,7 @@
 import { shareInfo, requestInfo } from '@/lib/sharemeta';
 import { admin, getConfig } from '@/lib/server';
 import { SITE_URL } from '@/lib/site';
+import { artDataUri } from '@/lib/artsvg';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,18 +45,27 @@ export async function GET(req, { params }) {
     if (!got) got = await grab(info.cover, 8000).catch(() => null); // the original, as a last resort
     if (got) return new Response(got.buf, { headers: { 'Content-Type': got.type, 'Content-Length': String(got.buf.byteLength), 'Cache-Control': CACHE } });
   }
-  // no cover art: a square card in the project's colors
+  // no uploaded cover: the same generated art the app shows, with the name in the app's font
   const { ImageResponse } = await import('next/og');
-  const h = hue(info?.seed);
+  const fontList = (await Promise.all([[800, 'Geist'], [500, 'Geist']].map(async ([w, name]) => ({ name, weight: w, style: 'normal', data: await geist(w) })).map((p) => p.catch(() => null)))).filter(Boolean);
+  const title = String(info?.title || 'Listen');
+  const size = title.length > 22 ? 96 : title.length > 14 ? 118 : 140;
   return new ImageResponse(
     (
-      <div style={{ width: 1200, height: 1200, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: 90, color: '#fff', fontFamily: 'sans-serif',
-        background: `linear-gradient(135deg, ${hex(h, 70, 55)}, ${hex((h + 70) % 360, 65, 32)} 60%, ${hex((h + 150) % 360, 60, 14)})` }}>
-        <div style={{ display: 'flex', fontSize: 44, fontWeight: 700, opacity: 0.85, marginBottom: 16 }}>{info?.artist || 'CTRL ROOM'}</div>
-        <div style={{ display: 'flex', fontSize: (info?.title || '').length > 18 ? 96 : 130, fontWeight: 800, lineHeight: 1, letterSpacing: -3 }}>{info?.title || 'Listen'}</div>
+      <div style={{ width: 1200, height: 1200, display: 'flex', position: 'relative', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', background: '#111' }}>
+        <img src={artDataUri(info?.seed ?? 7, 1200)} width={1200} height={1200} style={{ position: 'absolute', left: 0, top: 0 }} />
+        <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 1200, display: 'flex', backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%)' }} />
+        <div style={{ position: 'absolute', left: 90, top: 90, display: 'flex', alignItems: 'center', gap: 16 }}>
+          <img src={`${new URL(req.url).origin}/logo.png`} width={56} height={56} />
+          <div style={{ display: 'flex', fontSize: 26, fontWeight: 500, letterSpacing: 5, opacity: 0.85 }}>CTRL ROOM</div>
+        </div>
+        <div style={{ position: 'absolute', left: 90, right: 90, bottom: 90, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {info?.artist && <div style={{ display: 'flex', fontSize: 40, fontWeight: 500, letterSpacing: 2, opacity: 0.85, textTransform: 'uppercase' }}>{info.artist}</div>}
+          <div style={{ display: 'flex', fontSize: size, fontWeight: 800, lineHeight: 0.95, letterSpacing: -3, textTransform: 'uppercase' }}>{title}</div>
+        </div>
       </div>
     ),
-    { width: 1200, height: 1200, headers: { 'Cache-Control': CACHE } },
+    { width: 1200, height: 1200, fonts: fontList, headers: { 'Cache-Control': CACHE } },
   );
 }
 

@@ -106,8 +106,9 @@ export default function ProjectPage() {
     if (data && eng && (await mergeDuplicateSongs([data]))) { load(); reloadProjects(); return; } // fold a files-only twin into the real song
     const ids = (data?.songs || []).map((x) => x.id);
     if (ids.length) {
-      sb.from('notes').select('version_id').in('song_id', ids).then(({ data: ns }) => {
-        const c = {}; (ns || []).forEach((n) => { if (n.version_id) c[n.version_id] = (c[n.version_id] || 0) + 1; });
+      // per version: the notes still waiting (for the engineer, the client's notes not ticked done; replies don't count)
+      sb.from('notes').select('version_id, from_client, resolved, parent_id').in('song_id', ids).then(({ data: ns }) => {
+        const c = {}; (ns || []).forEach((n) => { if (n.version_id && !n.parent_id && (!eng || (n.from_client && !n.resolved))) c[n.version_id] = (c[n.version_id] || 0) + 1; });
         setNoteCounts(c);
       });
     }
@@ -336,8 +337,8 @@ export default function ProjectPage() {
                 {cols.map((c) => cell[c.k])}
                 {canEdit && <span className="rtools" />}{/* move and rename live in the ⋯ menu (or drag the row) */}
                 <span className="rtrail">
-                  {vs.length > 0 && (() => { const n = vs.reduce((m, v) => m + (noteCounts[v.id] || 0), 0); return (
-                    <button className={`rcomment ${n ? '' : 'none'}`} onClick={() => openTrack(s.id)} aria-label={`Comment on ${s.title}${n ? ` (${n} so far)` : ''}`}><CommentIcon />{n ? <span>{n}</span> : null}</button>); })()}
+                  {vs.length > 0 && (() => { const cur = currentMix(s, vs) || vs.at(-1); const n = noteCounts[cur?.id] || 0; return (
+                    <button className={`rcomment ${n ? '' : 'none'}`} onClick={() => openTrack(s.id, cur?.id)} aria-label={`Comment on ${s.title}${n ? ` (${n} open on ${cur.label})` : ''}`} title={n ? `${n} open on ${cur.label}` : undefined}><CommentIcon />{n ? <span>{n}</span> : null}</button>); })()}
                   <SongMenu song={s} versions={vs} project={p} eng={eng} canEdit={canEdit} queue={queue} onChange={load}
                     onPlay={() => playSong({ ...s, versions: vs })} onComment={() => openTrack(s.id)}
                     onVersions={() => toggleStack(s.id)} versionsOpen={!!stacks[s.id]} onRename={() => setTimeout(() => setRenaming(s.id), 30)}

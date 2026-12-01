@@ -122,18 +122,18 @@ export default function AppShell({ children }) {
   const [noteCounts, setNoteCounts] = useState({});
   const countNotes = useCallback(() => {
     if (!session || !eng) return;
-    // only notes that came in after the song's newest mix: sending a new version clears its number
+    // the client's open notes on each song's current version (sending a new version starts it fresh)
     (async () => {
       const sb = supabase();
-      const { data } = await sb.from('notes').select('song_id, created_at, songs(project_id)').eq('from_client', true).eq('resolved', false).is('parent_id', null).limit(5000);
+      const { data } = await sb.from('notes').select('song_id, version_id, songs(project_id, active_version)').eq('from_client', true).eq('resolved', false).is('parent_id', null).limit(5000);
       const ids = [...new Set((data || []).map((n) => n.song_id))];
-      const last = {};
+      const cur = {}, at = {};
       if (ids.length) {
-        const { data: vs } = await sb.from('versions').select('song_id, label, created_at').in('song_id', ids).limit(10000);
-        (vs || []).forEach((v) => { if (!/^demo\b/i.test(v.label || '') && v.created_at > (last[v.song_id] || '')) last[v.song_id] = v.created_at; });
+        const { data: vs } = await sb.from('versions').select('id, song_id, label, created_at').in('song_id', ids).limit(10000);
+        (vs || []).forEach((v) => { if (!/^demo\b/i.test(v.label || '') && v.created_at > (at[v.song_id] || '')) { at[v.song_id] = v.created_at; cur[v.song_id] = v.id; } });
       }
       const m = {};
-      (data || []).forEach((n) => { const id = n.songs?.project_id; if (id && (!last[n.song_id] || n.created_at >= last[n.song_id])) m[id] = (m[id] || 0) + 1; });
+      (data || []).forEach((n) => { const id = n.songs?.project_id; const v = n.songs?.active_version || cur[n.song_id]; if (id && (!v || n.version_id === v)) m[id] = (m[id] || 0) + 1; });
       setNoteCounts(m);
     })().catch(() => {});
   }, [session, eng]);

@@ -52,6 +52,15 @@ export function Scrub({ v, notes, time, dur, seek, eng, plays, header = null }) 
 /* ---------- notes ---------- */
 export function Notes({ notes, reactions, v, versions, time, playing, seek, setVid, eng, email, meName, song, reload }) {
   const [filter, setFilter] = useState('this');
+  // nothing on this version but notes on others: show them all instead of an empty list (once, so a tap on "This version" sticks)
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current || !v || !notes.length) return;
+    auto.current = true;
+    if (!notes.some((n) => n.version_id === v.id && !n.parent_id)) setFilter('all');
+  }, [notes, v?.id]); // eslint-disable-line
+  // "N open notes" at the top of the song: show every version's notes
+  useEffect(() => { const on = () => setFilter('all'); window.addEventListener('ctrl-room:notes-all', on); return () => window.removeEventListener('ctrl-room:notes-all', on); }, []);
   const [mode, setMode] = useState('time');
   const [body, setBody] = useState('');
   const [pinned, setPinned] = useState(null);

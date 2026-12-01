@@ -128,7 +128,7 @@ export default function SongPage() {
   );
 
   const hasMix = versions.length > 0;
-  const openNotes = notes.filter((n) => !n.resolved).length;
+  const openNotes = notes.filter((n) => !n.resolved && !n.parent_id && (!eng || n.from_client)).length;
   const crumbs = [...(eng ? [{ label: 'Home', href: '/' }] : []), { label: p.title, href: `/p/${p.id}` }, { label: song.title }];
   const tabs = [
     hasMix && ['notes', 'Notes', openNotes, openNotes > 0],
@@ -155,7 +155,7 @@ export default function SongPage() {
             <p className="partist"><ArtistName name={p.artist} link /></p>
             <p className="pcredit"><Credit project={p} /></p>
             <div className="meta"><span className={`dot ${song.status}`}>{statusText(song, versions)}</span>
-              {openNotes > 0 && <button className="snotes" onClick={() => { setTab('notes'); setTimeout(() => document.querySelector('.stabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }}>{openNotes} open note{openNotes > 1 ? 's' : ''} ↓</button>}
+              {openNotes > 0 && <button className="snotes" onClick={() => { setTab('notes'); window.dispatchEvent(new Event('ctrl-room:notes-all')); setTimeout(() => document.querySelector('.stabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }}>{openNotes} open note{openNotes > 1 ? 's' : ''} ↓</button>}
               {eng ? <>
                 <InlineText value={song.bpm ? String(song.bpm) : ''} placeholder="BPM" suffix=" BPM" width={4} inputMode="decimal" label="BPM"
                   onSave={async (t) => { const n = Number(String(t).replace(',', '.')); if (t && !(n > 20 && n < 400)) return setMsg('BPM should be a number like 92 or 140.'); await supabase().from('songs').update({ bpm: t ? Math.round(n * 10) / 10 : null }).eq('id', song.id); load(); }} />
@@ -170,7 +170,7 @@ export default function SongPage() {
             </div>
             {hasMix && (
               <VersionStack title="Versions" song={song} project={p} versions={versions} eng={eng} canEdit={eng || canEditArtist(p?.artist)} viaAdmin={!eng}
-                noteCounts={notes.reduce((m, n) => (n.version_id && !n.parent_id ? { ...m, [n.version_id]: (m[n.version_id] || 0) + 1 } : m), {})}
+                noteCounts={notes.reduce((m, n) => (n.version_id && !n.parent_id && (!eng || (n.from_client && !n.resolved)) ? { ...m, [n.version_id]: (m[n.version_id] || 0) + 1 } : m), {})}
                 queue={queueIds.length ? queueIds : [id]} onChange={load} selectedId={vid} onSelect={switchTo} />
             )}
             {msg && <p className="upmsg">{msg}</p>}

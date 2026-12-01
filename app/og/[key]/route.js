@@ -53,7 +53,7 @@ export async function GET(req, { params }) {
   const res = new ImageResponse(
     (
       <div style={{ width: 1200, height: 1200, display: 'flex', position: 'relative', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', background: '#111' }}>
-        <img src={artDataUri(info?.seed ?? 7, 1200)} width={1200} height={1200} style={{ position: 'absolute', left: 0, top: 0 }} />
+        <img src={artDataUri(info?.seed ?? 7, 600)} width={1200} height={1200} style={{ position: 'absolute', left: 0, top: 0 }} />
         <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 1200, display: 'flex', backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%)' }} />
         <div style={{ position: 'absolute', left: 90, top: 90, display: 'flex', alignItems: 'center', gap: 16 }}>
           <img src={`${new URL(req.url).origin}/logo.png`} width={56} height={56} />
@@ -67,8 +67,8 @@ export async function GET(req, { params }) {
     ),
     { width: 1200, height: 1200, fonts: fontList, headers: { 'Cache-Control': CACHE } },
   );
-  // ?b64=1: the same picture as base64 text, for checking the render from tools that can't read images
-  if (new URL(req.url).searchParams.get('b64')) return new Response(Buffer.from(await res.arrayBuffer()).toString('base64'), { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } });
+  // ?check=1: how big the picture came out and whether the font loaded, for checking the render from tools that can't read images
+  if (new URL(req.url).searchParams.get('check')) return Response.json({ bytes: (await res.arrayBuffer()).byteLength, fonts: fontList.length }, { headers: { 'Cache-Control': 'no-store' } });
   return res;
 }
 

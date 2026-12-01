@@ -49,23 +49,25 @@ export async function GET(req, { params }) {
   const { ImageResponse } = await import('next/og');
   const fontList = (await Promise.all([[800, 'Geist'], [500, 'Geist']].map(async ([w, name]) => ({ name, weight: w, style: 'normal', data: await geist(w) })).map((p) => p.catch(() => null)))).filter(Boolean);
   const title = String(info?.title || 'Listen');
-  const size = title.length > 22 ? 96 : title.length > 14 ? 118 : 140;
+  const Z = 2 / 3; // drawn at 800px: the grain makes big PNGs, and iMessage gives up on slow pictures
+  const W = 800;
+  const size = Math.round((title.length > 22 ? 96 : title.length > 14 ? 118 : 140) * Z);
   const res = new ImageResponse(
     (
-      <div style={{ width: 1200, height: 1200, display: 'flex', position: 'relative', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', background: '#111' }}>
-        <img src={artDataUri(info?.seed ?? 7, 600)} width={1200} height={1200} style={{ position: 'absolute', left: 0, top: 0 }} />
-        <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 1200, display: 'flex', backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%)' }} />
-        <div style={{ position: 'absolute', left: 90, top: 90, display: 'flex', alignItems: 'center', gap: 16 }}>
-          <img src={`${new URL(req.url).origin}/logo.png`} width={56} height={56} />
-          <div style={{ display: 'flex', fontSize: 26, fontWeight: 500, letterSpacing: 5, opacity: 0.85 }}>CTRL ROOM</div>
+      <div style={{ width: W, height: W, display: 'flex', position: 'relative', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', background: '#111' }}>
+        <img src={artDataUri(info?.seed ?? 7, 600)} width={W} height={W} style={{ position: 'absolute', left: 0, top: 0 }} />
+        <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: W, display: 'flex', backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%)' }} />
+        <div style={{ position: 'absolute', left: 60, top: 60, display: 'flex', alignItems: 'center', gap: 11 }}>
+          <img src={`${new URL(req.url).origin}/logo.png`} width={38} height={38} />
+          <div style={{ display: 'flex', fontSize: 18, fontWeight: 500, letterSpacing: 3.5, opacity: 0.85 }}>CTRL ROOM</div>
         </div>
-        <div style={{ position: 'absolute', left: 90, right: 90, bottom: 90, display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {info?.artist && <div style={{ display: 'flex', fontSize: 40, fontWeight: 500, letterSpacing: 2, opacity: 0.85, textTransform: 'uppercase' }}>{info.artist}</div>}
-          <div style={{ display: 'flex', fontSize: size, fontWeight: 800, lineHeight: 0.95, letterSpacing: -3, textTransform: 'uppercase' }}>{title}</div>
+        <div style={{ position: 'absolute', left: 60, right: 60, bottom: 60, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {info?.artist && <div style={{ display: 'flex', fontSize: 27, fontWeight: 500, letterSpacing: 1.5, opacity: 0.85, textTransform: 'uppercase' }}>{info.artist}</div>}
+          <div style={{ display: 'flex', fontSize: size, fontWeight: 800, lineHeight: 0.95, letterSpacing: -2, textTransform: 'uppercase' }}>{title}</div>
         </div>
       </div>
     ),
-    { width: 1200, height: 1200, fonts: fontList, headers: { 'Cache-Control': CACHE } },
+    { width: W, height: W, fonts: fontList, headers: { 'Cache-Control': CACHE } },
   );
   // ?check=1: how big the picture came out and whether the font loaded, for checking the render from tools that can't read images
   if (new URL(req.url).searchParams.get('check')) return Response.json({ bytes: (await res.arrayBuffer()).byteLength, fonts: fontList.length }, { headers: { 'Cache-Control': 'no-store' } });

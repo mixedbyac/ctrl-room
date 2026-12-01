@@ -667,9 +667,9 @@ body.playing .lbg { animation: breathe 9s ease-in-out infinite; }
 .cdonelist .cthread { opacity: .75; }
 .crow { display: flex; align-items: center; gap: 4px; border-radius: 10px; }
 .crow:hover { background: rgba(255,255,255,.03); }
-.crowbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; color: var(--muted); }
+.crowbtn { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; text-align: left; color: var(--muted); }
 .crowbtn:hover { color: var(--ink); }
-.crowtext { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.crowtext { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.45; } /* done notes stay fully readable, just quieter */
 .crowreplies { font-size: 11px; color: var(--muted); padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.07); }
 .crow .ctool { opacity: 0; margin-right: 6px; }
 .crow:hover .ctool { opacity: 1; }

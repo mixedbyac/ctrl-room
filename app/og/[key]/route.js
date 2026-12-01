@@ -50,7 +50,7 @@ export async function GET(req, { params }) {
   const fontList = (await Promise.all([[800, 'Geist'], [500, 'Geist']].map(async ([w, name]) => ({ name, weight: w, style: 'normal', data: await geist(w) })).map((p) => p.catch(() => null)))).filter(Boolean);
   const title = String(info?.title || 'Listen');
   const size = title.length > 22 ? 96 : title.length > 14 ? 118 : 140;
-  return new ImageResponse(
+  const res = new ImageResponse(
     (
       <div style={{ width: 1200, height: 1200, display: 'flex', position: 'relative', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', background: '#111' }}>
         <img src={artDataUri(info?.seed ?? 7, 1200)} width={1200} height={1200} style={{ position: 'absolute', left: 0, top: 0 }} />
@@ -67,6 +67,9 @@ export async function GET(req, { params }) {
     ),
     { width: 1200, height: 1200, fonts: fontList, headers: { 'Cache-Control': CACHE } },
   );
+  // ?b64=1: the same picture as base64 text, for checking the render from tools that can't read images
+  if (new URL(req.url).searchParams.get('b64')) return new Response(Buffer.from(await res.arrayBuffer()).toString('base64'), { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } });
+  return res;
 }
 
 // the preview renderer can't read hsl() inside a gradient: hand it plain hex colours

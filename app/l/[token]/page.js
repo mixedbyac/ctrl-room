@@ -14,6 +14,7 @@ import LinkComments from '@/components/LinkComments';
 import NoteComposer from '@/components/NoteComposer';
 import { SongProgress, SongDetails } from '@/components/SongInfo';
 import PoweredBy from '@/components/PoweredBy';
+import GetTheApp from '@/components/GetTheApp';
 import LinkDownload, { SongDownloadIcon } from '@/components/LinkDownload';
 import ApproveButton from '@/components/ApproveButton';
 
@@ -473,6 +474,7 @@ export default function SharedListen() {
         )}
         <p className="lfoot">Shared privately with CTRL ROOM. Please don’t repost unreleased music.</p>
         <PoweredBy />
+        <GetTheApp next={`/l/${token}`} />
       </div>
       {cur && (mainGone || quick) && !big && (
         <div className={`lmini ${playing ? 'playing' : ''}`} role="region" aria-label="Now playing">

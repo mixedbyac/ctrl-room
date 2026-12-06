@@ -10,6 +10,7 @@ import { TitleInput, ArtistPicker, CaseButtons, CASES } from '@/components/Title
 import QualityBadge from '@/components/QualityBadge';
 import VersionStack, { StackIcon } from '@/components/VersionStack';
 import TrackView from '@/components/TrackView';
+import ProjectComms from '@/components/ProjectComms';
 import { InvoicePanel, InvoiceNotice, useInvoices, lockingInvoice } from '@/components/Invoices';
 import ShareButton from '@/components/ShareButton';
 import DownloadAll from '@/components/DownloadAll';
@@ -269,9 +270,10 @@ export default function ProjectPage() {
         {eng && panel === 'update' && <PanelShell onClose={() => { setPanel(null); setUpdFor(null); }}><PostUpdate project={p} songs={p.songs} preselect={updFor} onDone={load} /></PanelShell>}
         {eng && panel === 'edit' && <PanelShell onClose={() => setPanel(null)}><EditProject p={p} onSaved={() => { load(); reloadProjects(); setPanel(null); }} /></PanelShell>}
 
-        {p.songs.length > 0 && <TrackStats songs={p.songs} eng={eng} onMeasured={load} />}
-        {p.songs.length > 0 && <ColumnPicker cols={availCols} shown={shownCols} onChange={saveCols} />}
-        {p.songs.length > 0 && (
+        {p.songs.length > 0 && <div className="listtools">
+        <TrackStats songs={p.songs} eng={eng} onMeasured={load} />
+        <ColumnPicker cols={availCols} shown={shownCols} onChange={saveCols} />
+        {(
           <div className={`selbar ${selecting ? 'on' : ''}`}>
             {!selecting ? (
               <button className="btn small quiet" onClick={() => { setSelecting(true); setSelMsg(''); }}>Select</button>
@@ -289,6 +291,7 @@ export default function ProjectPage() {
             {selMsg && <span className="toast-inline selmsg">{selMsg}</span>}
           </div>
         )}
+        </div>}
         {(() => {
           // gone once the files are downloaded, or once you've opened the Portal inbox
           let seen = new Set(); try { seen = new Set(JSON.parse(localStorage.getItem('ctrl-files-seen') || '[]')); } catch {}
@@ -352,6 +355,7 @@ export default function ProjectPage() {
           }) : <div className="empty-state"><strong>No songs yet</strong>{eng ? 'Add a song above, or have the client send files through the Portal.' : 'Send your files through the Portal to get started.'}</div>}
         </div>
         {eng && <NerdStuff songs={p.songs} />}
+        <ProjectComms songs={p.songs} eng={eng} onOpen={(sid, vid) => openTrack(sid, vid)} />
       </section>
     </>
   );
@@ -861,7 +865,7 @@ const ALL_COLS = [
   { k: 'lufs', label: 'LUFS', w: '58px', eng: true, tip: 'Integrated loudness (EBU R128)' },
   { k: 'peak', label: 'Peak', w: '56px', eng: true, tip: 'Sample peak, dBFS' },
 ];
-const DEFAULT_COLS = ['ver', 'len', 'fmt', 'bpm', 'key'];
+const DEFAULT_COLS = ['ver', 'len']; // like Samply: title, version, time. The rest are one tick away in Columns
 
 /** "Columns" menu: tick what shows in the tracklist. Saved per person. */
 function ColumnPicker({ cols, shown, onChange }) {

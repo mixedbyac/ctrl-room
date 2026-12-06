@@ -24,7 +24,7 @@ export async function POST(req) {
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(b.deadline || '')) ? b.deadline : null; // client's "need it by" becomes the song's due date
   const db = admin();
   const user = await userFrom(req);
-  // a send from anyone but the engineer waits in the Portal inbox: nothing lands on a project until the engineer adds it
+  // a send into an existing project (its request link) from anyone but the engineer waits in the Portal inbox until the engineer adds it
   const engineer = !!user && (await isEngineer(user));
   let project;
   if (b.projectId) {
@@ -43,7 +43,7 @@ export async function POST(req) {
     if (!p.contact_name && name !== 'Send link') patch.contact_name = name;
     if (Object.keys(patch).length) await db.from('projects').update(patch).eq('id', p.id);
   } else {
-    if (!engineer) return holdSend(db, { b, project: null, name, email, phone, artist, songs, deadline });
+    // a first send through the Portal (no project yet) makes its project and songs right away, so the demo and notes have a home
     const t = b.project || {};
     const fallback = songs.length === 1 ? String(songs[0].title).trim() : `${artist} – ${songs.length} songs`;
     const title = (String(t.title || '').trim() || fallback).slice(0, 120);

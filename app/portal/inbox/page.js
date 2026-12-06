@@ -33,6 +33,13 @@ export default function Inbox() {
     const stale = done ? [] : (data || []).filter((u) => u.downloaded_at && u.archived === false);
     try { localStorage.setItem('ctrl-inbox-autoarchived', '1'); } catch {}
     if (stale.length) { const { error } = await sb.from('uploads').update({ archived: true }).in('id', stale.map((u) => u.id)); if (!error) stale.forEach((u) => { u.archived = true; }); }
+    // older first-time sends that were held back (no project yet): give them their project now
+    const orphans = (data || []).filter((u) => !u.project_id && (u.songs || []).some((s) => s.held));
+    if (orphans.length) {
+      let made = 0;
+      for (const u of orphans) { try { await api('/api/portal/accept', { uploadId: u.id }); made++; } catch {} }
+      if (made) { try { window.dispatchEvent(new Event('ctrl-room:changed')); } catch {} return load(); }
+    }
     setRows(data || []);
     // you've seen these: the "New files received" note on their projects goes away
     try {

@@ -2380,23 +2380,24 @@ body::after {
 .rows .row { transition: background-color .14s ease; }
 @media (prefers-reduced-motion: reduce) { .bigplay, .gear, .tvpick, .tvicon, .pnhead, .btn, .navitem, .commsrow { transition: none; } }
 
-/* ---------- COMMS: latest back-and-forth on the project page ---------- */
-.comms { margin: 26px 0 8px; }
-.commshead { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; }
-.commshead b { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+/* ---------- COMMS: the back-and-forth on a project, folded like Nerd stuff ---------- */
+.comms { margin: 12px 0 8px; }
+.commspanel { margin-top: 10px; animation: npfade .2s ease; }
 .commslist { list-style: none; margin: 0; padding: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; border-radius: 16px; border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); }
-.commsrow { width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 10px; border-radius: 12px; color: var(--ink); }
+.commsrow { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 11px; color: var(--ink); font-size: 14px; }
 .commsrow:hover { background: rgba(255,255,255,.05); }
-.commsrow.done { opacity: .55; }
-.commsmain { flex: 1; min-width: 0; display: grid; gap: 3px; }
-.commsmeta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
-.commsmeta b { font-weight: 600; }
-.commsmeta em { font-style: normal; color: var(--muted); }
-.commsong { color: var(--muted); text-transform: uppercase; letter-spacing: .03em; font-size: 11.5px; font-weight: 700; }
-.commstext { font-size: 14.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.commstext .ctime { margin-right: 7px; font-size: 11.5px; vertical-align: 1px; }
+.commsico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: var(--muted); }
+.commsico svg { width: 15px; height: 15px; }
+.commsrow.them .commsico { background: rgba(245,213,71,.12); color: var(--sig); }
+.commsline { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.commsline b { color: var(--ink); font-weight: 600; }
+.commsline em { font-style: normal; }
+.commsbody { color: var(--ink); }
+.commsong { color: var(--muted); text-transform: uppercase; letter-spacing: .03em; font-size: 11px; font-weight: 700; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.commsrow .cwhen { font-size: 12px; white-space: nowrap; }
 .comms .pnmore { margin-top: 4px; }
+@media (max-width: 700px) { .commsrow { grid-template-columns: 28px minmax(0, 1fr) auto; } .commsrow .commsong { display: none; } }
 
 /* ---------- share links: "better with an account" + add to home screen ---------- */
 .getapp { position: fixed; z-index: 40; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(420px, calc(100vw - 24px));

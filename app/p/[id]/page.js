@@ -703,8 +703,8 @@ function AddMixes({ p, onSaved }) {
         }
         const { data: vs } = await sb.from('versions').select('id,label,created_at').eq('song_id', song.id).order('created_at');
         const res = await deliverFile({ song, versions: vs || [], file: r.file, project: p, text: false, onStatus: (m) => setRow(r.id, { status: m }), onProgress: (pr) => setRow(r.id, { pct: pr.pct, status: pr.pct < 1 ? ['Uploading', `${Math.round(pr.pct * 100)}%`, fmtSpeed(pr.speed), fmtLeft(pr.left)].filter(Boolean).join(' · ') : 'Saving…' }) });
-        setRow(r.id, { state: 'done', status: `${song.title} · ${res.label}` });
-        setDone((d) => [...d, { songId: song.id, songTitle: song.title, label: res.label }]);
+        setRow(r.id, { state: 'done', status: `${res.song?.title || song.title} · ${res.label}` });
+        if (!res.skipped) setDone((d) => [...d, { songId: res.song?.id || song.id, songTitle: res.song?.title || song.title, label: res.label }]);
       } catch (e) { setRow(r.id, { state: 'error', status: e.message }); }
     };
     let next = 0;

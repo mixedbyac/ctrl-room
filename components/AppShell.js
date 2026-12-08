@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Cover from '@/components/Cover';
 import { PlayerProvider } from '@/components/Player';
-import { installNativeBridge, isMacApp } from '@/lib/native';
+import { installNativeBridge, isMacApp, takePending } from '@/lib/native';
 import MfaGate, { claimDevice } from '@/components/MfaGate';
 import PoweredBy from '@/components/PoweredBy';
 import TabBar from '@/components/TabBar';
@@ -16,6 +16,7 @@ import ProjectFolders from '@/components/ProjectFolders';
 import Bell from '@/components/Bell';
 import SideMe from '@/components/SideMe';
 import GlobalDrop from '@/components/GlobalDrop';
+import NewProjectWindow from '@/components/NewProjectWindow';
 import EnterAnimation, { LogoLoader } from '@/components/EnterAnimation';
 import VerifyBanner from '@/components/VerifyBanner';
 import UpdateWatcher, { getSeen } from '@/components/UpdateWatcher';
@@ -104,7 +105,11 @@ export default function AppShell({ children }) {
   useEffect(() => {
     if (!eng) return;
     // files dropped on the Mac app's Dock icon or window open the delivery window
-    return installNativeBridge(() => window.dispatchEvent(new CustomEvent('ctrl-room:upload')));
+    return installNativeBridge((files) => {
+      // the New project window is up: the files are for it
+      if (document.body.classList.contains('np-open')) { takePending(); window.dispatchEvent(new CustomEvent('ctrl-room:new-project', { detail: { drop: { files, folders: [] } } })); return; }
+      window.dispatchEvent(new CustomEvent('ctrl-room:upload'));
+    });
   }, [eng, pathname, router]);
 
   const signOut = async () => { await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clear: true }) }).catch(() => {}); await supabase().auth.signOut(); router.replace('/login'); };
@@ -219,6 +224,7 @@ export default function AppShell({ children }) {
         <EnterAnimation active={!!session && !needMfa} ready={loaded} />
         {session && <UpdateWatcher eng={eng} />}
         {session && eng && <GlobalDrop eng={eng} onDone={reloadProjects} />}
+        {session && eng && <NewProjectWindow />}
         {session && <TabBar eng={eng} portalCount={portalCount} projects={projects} meta={session.user.user_metadata || {}} verified={!session.user.app_metadata?.needs_verify} email={session.user.email} signOut={signOut} unseen={unseen} />}
       </div>
       </PlayerProvider>

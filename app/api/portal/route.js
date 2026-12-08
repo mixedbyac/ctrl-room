@@ -38,9 +38,10 @@ export async function POST(req) {
     if (!artist) artist = p.artist || '';
     if (!name) name = 'Send link';
     if (!engineer) return holdSend(db, { b, project, name, email, phone, artist, songs, deadline });
+    // the engineer adding files to their own new project: nothing about them goes on the project as the client
     const patch = {};
-    if (phone && !p.phone) patch.phone = phone;
-    if (!p.contact_name && name !== 'Send link') patch.contact_name = name;
+    if (!b.selfSend && phone && !p.phone) patch.phone = phone;
+    if (!b.selfSend && !p.contact_name && name !== 'Send link') patch.contact_name = name;
     if (Object.keys(patch).length) await db.from('projects').update(patch).eq('id', p.id);
   } else {
     // a first send through the Portal (no project yet) makes its project and songs right away, so the demo and notes have a home

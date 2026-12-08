@@ -1,7 +1,6 @@
 'use client';
 import { useLive } from '@/lib/live';
 import { mergeDuplicateSongs } from '@/lib/mergesongs';
-import { TitleInput, ArtistPicker } from '@/components/TitleCase';
 import { selectWithVersions } from '@/lib/embed';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -33,14 +32,6 @@ function EngineerHome() {
   const names = useNames(true);
   const [fresh, setFresh] = useState(0);
   const [day, setDay] = useState(todayISO());
-  const [showNew, setShowNew] = useState(false);
-  useEffect(() => {
-    const go = () => { setShowNew(true); setTimeout(() => document.querySelector('#np-t')?.focus(), 80); };
-    if (/[?&]new=1/.test(window.location.search)) { go(); window.history.replaceState(null, '', '/'); }
-    window.addEventListener('ctrl-room:new-project', go);
-    return () => window.removeEventListener('ctrl-room:new-project', go);
-  }, []);
-
   const loadProjects = () => selectWithVersions((V) => supabase().from('projects').select(`*, songs(*, ${V}(id,label,created_at), notes(id,resolved,from_client,parent_id,created_at,version_id))`).eq('archived', false).order('created_at', { ascending: false }))
     .then(async ({ data }) => {
       setProjects(data || []);
@@ -125,8 +116,7 @@ function EngineerHome() {
         </section>
 
         <section className="hsec">
-          <div className="boxhead"><h2 className="h2 up">Your projects</h2><button className="btn small" onClick={() => setShowNew((v) => !v)}>{showNew ? 'Cancel' : '+ New project'}</button></div>
-          {showNew && <NewProject onDone={async (id) => { await reloadProjects(); router.push(`/p/${id}`); }} />}
+          <div className="boxhead"><h2 className="h2 up">Your projects</h2><button className="btn small" onClick={() => window.dispatchEvent(new CustomEvent('ctrl-room:new-project'))}>+ New project</button></div>
           {projects.length ? (
             <div className="shelf">
               {projects.map((p) => {
@@ -216,40 +206,6 @@ function ActivityItem({ a, names }) {
         <span className="nmain"><span className="ntext">{text}</span>{body}<span className="nwhen">{ago(a.at)}</span></span>
       </Link>
     </li>
-  );
-}
-
-function NewProject({ onDone }) {
-  const [f, setF] = useState({ title: '', artist: '', type: 'Single', client_email: '', phone: '', release: '', due: '' });
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const save = async (e) => {
-    e.preventDefault();
-    if (!f.title.trim() || !f.artist.trim()) return setErr('Add a title and the artist.');
-    setBusy(true);
-    const { data, error } = await supabase().from('projects').insert({
-      title: f.title.trim(), artist: f.artist.trim(), type: f.type, client_email: f.client_email.trim().toLowerCase() || null,
-      phone: f.phone.trim() || null, release: f.release || null, seed: Math.floor(Math.random() * 1e9), ...(f.due ? { settings: { due: f.due } } : {}),
-    }).select('id').single();
-    setBusy(false);
-    if (error) return setErr(error.message);
-    onDone(data.id);
-  };
-  return (
-    <form className="panel" onSubmit={save} style={{ marginBottom: 20 }}>
-      <div className="two">
-        <div className="fld"><label htmlFor="np-t">Project title</label><TitleInput id="np-t" value={f.title} onChange={(v) => setF((x) => ({ ...x, title: v }))} /></div>
-        <div className="fld"><label htmlFor="np-a">Artist</label><ArtistPicker id="np-a" value={f.artist} onChange={(v) => setF((x) => ({ ...x, artist: v }))} /></div>
-        <div className="fld"><label htmlFor="np-e">Client email <span className="opt">they sign in with this</span></label><input id="np-e" type="email" value={f.client_email} onChange={set('client_email')} /></div>
-        <div className="fld"><label htmlFor="np-p">Client phone <span className="opt">for texts</span></label><input id="np-p" type="tel" value={f.phone} onChange={set('phone')} /></div>
-        <div className="fld"><label htmlFor="np-ty">Type</label><select id="np-ty" value={f.type} onChange={set('type')}><option>Single</option><option>EP</option><option>Album</option><option>Mixtape</option></select></div>
-        <div className="fld"><label htmlFor="np-d">Final deadline <span className="opt">optional, everything done by</span></label><input id="np-d" type="date" value={f.due} onChange={set('due')} /></div>
-        <div className="fld"><label htmlFor="np-r">Release date <span className="opt">optional</span></label><input id="np-r" type="date" value={f.release} onChange={set('release')} /></div>
-      </div>
-      {err && <p className="ferr">{err}</p>}
-      <div className="row-actions"><button className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create project'}</button></div>
-    </form>
   );
 }
 

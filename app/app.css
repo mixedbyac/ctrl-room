@@ -2427,3 +2427,53 @@ body::after {
 .askc-box b { font-size: 16px; }
 .askc-box p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .askc-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+/* New project window: drop files first, name it after */
+.navbtns { display: flex; gap: 6px; }
+.navplus.small svg { width: 13px; height: 13px; stroke-width: 2; }
+.navlabelrow.hot { outline: 2px dashed rgba(245,213,71,.6); outline-offset: 4px; border-radius: 10px; }
+.npmodal { z-index: 395; }
+.npbox { width: min(760px, 100%); transition: box-shadow .15s; }
+.npmodal.hot .npbox { box-shadow: 0 0 0 2px rgba(245,213,71,.55), 0 30px 80px rgba(0,0,0,.6); }
+.npdrop { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 44px 24px 36px; border: 2px dashed var(--line); border-radius: 18px; cursor: pointer; transition: border-color .15s, background .15s; }
+.npdrop:hover, .npdrop:focus-visible, .npdrop.hot { border-color: var(--sig); background: rgba(245,213,71,.05); outline: none; }
+.npdrop b { font-size: clamp(30px, 5vw, 46px); line-height: .95; color: #fff; }
+.npdrop > span { color: var(--muted); font-size: 14px; max-width: 46ch; }
+.npdrop-rec { width: 84px; height: 84px; border-radius: 50%; background: repeating-radial-gradient(circle, #1a1a1d 0 3px, #111113 3px 5px); box-shadow: 0 0 0 5px rgba(255,255,255,.06); display: grid; place-items: center; }
+.npdrop-rec span { width: 28px; height: 28px; border-radius: 50%; background: var(--sig); box-shadow: inset 0 0 0 10px var(--sig), inset 0 0 0 12px #111; }
+.npdrop.hot .npdrop-rec { animation: dzspin 1.6s linear infinite; }
+.npskip { text-align: center; margin: 12px 0 0; }
+.npsongs { display: grid; gap: 10px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+.npsong { border: 1px solid var(--line); border-radius: 14px; background: var(--s1); padding: 10px 12px; }
+.npsonghead { display: flex; align-items: center; gap: 10px; }
+.npsongtitle { flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px solid transparent; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; padding: 2px 0; }
+.npsongtitle:hover, .npsongtitle:focus { border-bottom-color: var(--line); outline: none; }
+.npsum { flex: none; font-size: 12px; color: var(--faint); }
+.npitems { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.npitem { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 5px 8px; border-radius: 9px; background: rgba(255,255,255,.03); }
+.npitem.r-demo { background: rgba(114,211,156,.07); }
+.npitem.r-mix { background: rgba(245,213,71,.07); }
+.npname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npname small { display: block; color: var(--faint); font-size: 11.5px; }
+.npseg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.npseg button, .npseg span { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer; }
+.npseg.static span { cursor: default; }
+.npseg .on { background: rgba(255,255,255,.1); color: var(--ink); }
+.r-demo .npseg .on { background: rgba(114,211,156,.22); color: #c9f1da; }
+.r-mix .npseg .on { background: rgba(245,213,71,.22); color: #fbeaa0; }
+.npx { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 0; background: none; color: var(--faint); font-size: 17px; line-height: 1; cursor: pointer; }
+.npx:hover { background: rgba(255,255,255,.08); color: var(--ink); }
+.npfold { background: none; }
+.nplegend { font-size: 12px; color: var(--faint); margin: 10px 2px 0; }
+.nplegend b { color: var(--muted); font-weight: 600; }
+.npadd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: 10px 0 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; transition: border-color .15s, background .15s; }
+.npadd.hot { border-color: var(--sig); background: rgba(245,213,71,.05); }
+.npform { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.npmore { margin-top: 10px; }
+.npgo { margin-top: 14px; }
+.nppill { position: fixed; left: 16px; bottom: 16px; z-index: 395; display: grid; gap: 6px; text-align: left; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: #1b1b1e; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; box-shadow: 0 20px 50px -15px rgba(0,0,0,.8); animation: npfade .2s ease; }
+.nppill.ok { border-color: rgba(114,211,156,.5); }
+.nppill.bad { border-color: rgba(255,159,107,.5); }
+.nppillbar { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+.nppillbar i { display: block; height: 100%; background: var(--sig); transition: width .3s; }
+@media (max-width: 640px) { .npitem { flex-wrap: wrap; } .npname { flex-basis: 100%; } .nppill { left: 12px; right: 12px; bottom: 84px; } }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Cover from '@/components/Cover';
+import { filesFromDrop, hasFiles } from '@/lib/dropfiles';
 
 const SQL = 'Folders need a quick database update: run supabase/017_folders.sql in Supabase.';
 const FolderIcon = ({ open }) => (
@@ -12,11 +13,12 @@ const FolderIcon = ({ open }) => (
   </svg>
 );
 
-/** Engineer sidebar: projects with folders. The + adds a project or a folder; drag a project onto a folder to file it. */
+/** Engineer sidebar: projects with folders. The + opens the New project window (drop files on it to start one from them); the folder button adds a folder; drag a project onto a folder to file it. */
 export default function ProjectFolders({ projects, noteCounts = {}, pathname, onProjectMenu, reloadProjects, router }) {
   const [folders, setFolders] = useState([]);
   const [open, setOpen] = useState(() => { try { return JSON.parse(localStorage.getItem('ctrl-room:folders-open') || '{}'); } catch { return {}; } });
   const [plus, setPlus] = useState(false);
+  const [plusHot, setPlusHot] = useState(false);
   const [naming, setNaming] = useState(null); // 'new' | folder id
   const [name, setName] = useState('');
   const [over, setOver] = useState(null);
@@ -78,19 +80,17 @@ export default function ProjectFolders({ projects, noteCounts = {}, pathname, on
 
   return (
     <div ref={box} className="pfolders">
-      <div className="navlabelrow">
+      <div className={`navlabelrow ${plusHot ? 'hot' : ''}`}
+        onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); e.stopPropagation(); setPlusHot(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPlusHot(false); }}
+        onDrop={async (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); setPlusHot(false); const drop = await filesFromDrop(e.dataTransfer); window.dispatchEvent(new CustomEvent('ctrl-room:new-project', { detail: { drop } })); }}>
         <p className="navlabel">Projects</p>
-        <button className={`navplus ${plus ? 'on' : ''}`} onClick={() => setPlus(!plus)} aria-label="Add a project or folder" aria-expanded={plus} title="Add">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-        {plus && (
-          <div className="plusmenu" role="menu">
-            <button role="menuitem" onClick={() => { setPlus(false); router.push('/?new=1'); window.dispatchEvent(new Event('ctrl-room:new-project')); }}>
-              <span className="pmi">♪</span><span><b>New project</b><small>A single, EP or album</small></span></button>
-            <button role="menuitem" onClick={() => { setPlus(false); setNaming('new'); setName(''); }}>
-              <span className="pmi"><FolderIcon /></span><span><b>New folder</b><small>Group projects together</small></span></button>
-          </div>
-        )}
+        <span className="navbtns">
+          <button className="navplus small" onClick={() => { setNaming('new'); setName(''); }} aria-label="New folder" title="New folder"><FolderIcon /></button>
+          <button className={`navplus ${plusHot ? 'on' : ''}`} onClick={() => window.dispatchEvent(new CustomEvent('ctrl-room:new-project'))} aria-label="New project" title="New project (or drop files here)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+        </span>
       </div>
       {naming === 'new' && (
         <input className="foldername" autoFocus placeholder="Folder name" value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName}

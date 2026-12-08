@@ -1,5 +1,5 @@
 import { limit } from '@/lib/ratelimit';
-import { admin, json, fail, sendText, dropboxFolder } from '@/lib/server';
+import { admin, json, fail, sendText, dropboxFolder, userFrom, isEngineer } from '@/lib/server';
 import { portalReceipt, alertEngineers } from '@/lib/invite';
 import { sendTitle } from '@/lib/heldsend';
 
@@ -16,6 +16,8 @@ export async function POST(req) {
   const { data: up } = await db.from('uploads').select('*').eq('id', b.uploadId).single();
   if (!up) return fail('Unknown send.', 404);
   const p = { title: await sendTitle(db, up) };
+  // the engineer's own files (New project window): already on their computer, so no emails and nothing new in the inbox
+  const self = !!b.selfSend && await (async () => { const u = await userFrom(req); return !!u && (await isEngineer(u)); })();
   const today = new Date().toISOString().slice(0, 10);
 
   const songs = await Promise.all((up.songs || []).map(async (s) => {
@@ -30,12 +32,18 @@ export async function POST(req) {
     if (s.files) {
       const { data: song } = await db.from('songs').select('received_at').eq('id', s.songId).single();
       await db.from('songs').update({ received_at: song?.received_at || today, files_summary: `${s.files} files · ${fmtBytes(s.bytes)}` }).eq('id', s.songId);
-      await db.from('updates').insert({ song_id: s.songId, from_client: true, body: `Sent ${s.files} file${s.files > 1 ? 's' : ''} (${fmtBytes(s.bytes)}) through the Portal.${up.message ? ` “${up.message}”` : ''}` });
-    } else {
+      if (self) await db.from('updates').insert({ song_id: s.songId, from_client: false, body: `Added ${s.files} file${s.files > 1 ? 's' : ''} (${fmtBytes(s.bytes)}).` });
+      else await db.from('updates').insert({ song_id: s.songId, from_client: true, body: `Sent ${s.files} file${s.files > 1 ? 's' : ''} (${fmtBytes(s.bytes)}) through the Portal.${up.message ? ` “${up.message}”` : ''}` });
+    } else if (!self) {
       await db.from('updates').insert({ song_id: s.songId, from_client: true, body: 'Added this song. Files coming soon.' });
     }
   } catch {} // a timeline hiccup never stops the emails below
 
+  if (self) {
+    await db.from('uploads').update({ downloaded_at: new Date().toISOString(), archived: true }).eq('id', up.id).then(() => {}, () => {});
+    for (const s of songs) if (s.files && !s.held) await db.from('songs').update({ downloaded_at: today }).eq('id', s.songId).then(() => {}, () => {});
+    return json({ ok: true, emailed: null });
+  }
   // “your files were sent” email to whoever sent them (once per send), and a heads-up to the engineers
   const emailed = { receipt: null, alert: null };
   if (total && up.email && !b.noReceipt) {

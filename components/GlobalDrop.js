@@ -27,7 +27,8 @@ export default function GlobalDrop({ eng, onDone }) {
 
   useEffect(() => {
     if (!eng) return;
-    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    const busy = () => document.body.classList.contains('np-open'); // the New project window takes drops itself
+    const hasFiles = (e) => !busy() && [...(e.dataTransfer?.types || [])].includes('Files');
     const enter = (e) => { if (ownDrop || open || !hasFiles(e)) return; depth.current++; setOver(true); };
     const leave = () => { if (--depth.current <= 0) { depth.current = 0; setOver(false); } };
     const overFn = (e) => { if (!ownDrop && !open && hasFiles(e)) e.preventDefault(); };
@@ -42,7 +43,10 @@ export default function GlobalDrop({ eng, onDone }) {
     window.addEventListener('dragenter', enter); window.addEventListener('dragleave', leave);
     window.addEventListener('dragover', overFn); window.addEventListener('drop', drop);
     window.addEventListener('ctrl-room:upload', openFn);
+    const reset = () => { depth.current = 0; setOver(false); }; // a drop the sidebar's + or the New project window caught
+    window.addEventListener('ctrl-room:new-project', reset);
     return () => {
+      window.removeEventListener('ctrl-room:new-project', reset);
       window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave);
       window.removeEventListener('dragover', overFn); window.removeEventListener('drop', drop);
       window.removeEventListener('ctrl-room:upload', openFn);

@@ -34,7 +34,7 @@ export default function DropAnywhere({ onFiles }) {
 
   useEffect(() => {
     const enter = (e) => {
-      if (!hasFiles(e)) return;
+      if (!hasFiles(e) || document.body.classList.contains('np-open')) return; // the New project window has it
       e.preventDefault();
       if (depth.current++ === 0) { setLine(LINES[Math.floor(Math.random() * LINES.length)]); setOn(true); }
     };

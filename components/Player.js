@@ -79,10 +79,10 @@ export function PlayerProvider({ eng, children }) {
       const u = urls.current[v.storage_path]?.url;
       if (!u) return null;
       a = onlyOne(new Audio());
-      a.preload = 'auto';
+      a.preload = 'metadata'; // just the header until it's the one playing (or next up): big WAVs shouldn't all download at once
       a.volume = 1;
       a.src = u;
-      a.addEventListener('ended', () => { if (curRef.current?.versionId === v.id) nextRef.current?.(true); });
+      a.addEventListener('ended', () => { if (!a._handed && curRef.current?.versionId === v.id) nextRef.current?.(true); });
       a.addEventListener('loadedmetadata', () => { if (curRef.current?.versionId === v.id) setDuration(a.duration || 0); });
       a.addEventListener('ctrl-room:stopped', () => { if (curRef.current?.versionId === v.id) { stopAll(); setPlaying(false); } }); // something else started playing
       // link expired (left paused a long time): get a fresh one and carry on from the same spot
@@ -106,12 +106,20 @@ export function PlayerProvider({ eng, children }) {
   };
 
   const stopAll = () => Object.values(audios.current).forEach((a) => a.pause());
-  const siblings = () => { const c = curRef.current; if (!c) return []; return c.versions.filter((x) => x.id !== c.versionId).map((x) => audios.current[x.id]).filter(Boolean); };
+  // the one other version most likely to be compared (the mix just before this one) stays warmed up in sync; the rest wait.
+  // Streaming every version at once was eating the bandwidth the playing one needs
+  const siblings = () => {
+    const c = curRef.current; if (!c) return [];
+    const i = c.versions.findIndex((x) => x.id === c.versionId);
+    const near = c.versions[i + 1] || c.versions[i - 1];
+    const a = near && near.id !== c.versionId ? audios.current[near.id] : null;
+    return a ? [a] : [];
+  };
   // the other versions play along silently, in sync, so switching is instant (started from the same tap)
   const playSiblings = (a) => siblings().forEach((x) => { x.muted = true; x.preload = 'auto'; try { x.currentTime = a.currentTime; } catch {} x.play().catch(() => {}); });
 
   /** Load a song (by id or object) and play it. */
-  const play = useCallback(async ({ songId, song, project, versions, versionId, at = 0, queue: q, autoplay = true }) => {
+  const play = useCallback(async ({ songId, song, project, versions, versionId, at = 0, queue: q, autoplay = true, handoff = null }) => {
     const sb = supabase();
     let s = song, p = project, vs = versions;
     const id = songId || s?.id;
@@ -128,13 +136,15 @@ export function PlayerProvider({ eng, children }) {
     if (!vs.length) return;
     await signed(vs.map((v) => v.storage_path));
     const v = vs.find((x) => x.id === versionId) || currentMix(s, vs) || vs[vs.length - 1];
-    stopAll();
+    Object.values(audios.current).forEach((x) => { if (x !== handoff) x.pause(); });
     const next = { song: s, project: p, versions: vs, versionId: v.id };
     curRef.current = next;
     setCurrent(next);
     if (q) setQueue(q);
     const a = audioFor(v);
     if (!a) return;
+    a.preload = 'auto';
+    if (handoff && a === handoff && !a.paused) { setDuration(a.duration || v.duration || 0); setPlaying(true); return; } // already rolling from the end of the last song
     // the other versions get ready too (just the start; they buffer around the playhead as the song plays)
     vs.forEach((x) => { if (x.id !== v.id) { const o = audioFor(x); if (o && o.paused && o.readyState < 2) o.preload = 'metadata'; } });
     setDuration(a.duration || v.duration || 0);
@@ -274,8 +284,8 @@ export function PlayerProvider({ eng, children }) {
     const list = orderVersions(vs);
     await signed(list.map((v) => v.storage_path));
     const v = currentMix(s, list) || list[list.length - 1];
-    const a = audioFor(v); if (a) a.preload = 'auto';
-    nextData.current = { songId: to, song: s, project: s.projects, versions: list };
+    const a = audioFor(v); if (a) { a.preload = 'auto'; try { a.load(); } catch {} }
+    nextData.current = { songId: to, song: s, project: s.projects, versions: list, versionId: v.id, audio: a };
   }, [queue, signed, audioFor]);
   const nextRef = useRef(null);
   nextRef.current = (auto) => step(1, auto);
@@ -300,6 +310,20 @@ export function PlayerProvider({ eng, children }) {
       if (Math.abs(r.vel) > 0.001 && !phone.current) { r.angle = (r.angle + r.vel * 200 * dt) % 360; document.body.style.setProperty('--rot', r.angle.toFixed(2) + 'deg'); } // phones don't spin covers: skip the work
       if (!eng && a && playing && a.duration) listen(a);
       if (a && playing && a.duration && a.duration - a.currentTime < 25) prepareNext();
+      // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
+      if (a && playing && !a.paused && a.duration && a.duration - a.currentTime < 0.09 && !a._handed) {
+        const n = nextData.current, b = n?.audio;
+        if (b && b.readyState >= 3) {
+          a._handed = true;
+          try { b.currentTime = 0; } catch {}
+          b.muted = false;
+          // only let go of this song once the next one is really playing (phones can refuse); otherwise the normal end-of-song step runs
+          b.play().then(() => {
+            play({ songId: n.songId, song: n.song, project: n.project, versions: n.versions, versionId: n.versionId, queue: queue.length ? queue : undefined, handoff: b });
+            setTimeout(() => { a.pause(); a._handed = false; }, 120);
+          }).catch(() => { a._handed = false; });
+        }
+      }
       if (!playing && Math.abs(r.vel) < 0.001) { r.last = 0; return; } // nothing moving: stop until play starts again (saves battery)
       raf = requestAnimationFrame(loop);
     };

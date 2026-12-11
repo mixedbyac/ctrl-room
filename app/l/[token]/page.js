@@ -274,7 +274,7 @@ export default function SharedListen() {
     let done = false;
     const isReady = () => {
       if (done) return; done = true; setReady(true); setBooted(true);
-      nearOf(first).forEach((x) => { if (x.preload !== 'auto') x.preload = 'auto'; }); // now the version you'd most likely flip to
+      // the other versions stay on 'metadata' until the one you hear has buffered well ahead (the sync step starts them)
     };
     const cap = setTimeout(isReady, 1500); // never hold the page longer than this
     first.addEventListener('canplay', isReady, { once: true }); first.addEventListener('loadeddata', isReady, { once: true });
@@ -309,7 +309,7 @@ export default function SharedListen() {
           }
         }
         // keep the silent versions lined up with the one you hear
-        if (!a.paused && now - lastSync > 1000) {
+        if (!a.paused && now - lastSync > 1000 && aheadOf(a) > 20) { // only once the song you hear has a healthy cushion, so the silent one can't make it stutter
           lastSync = now;
           nearOf(a).forEach((x) => { if (x.paused) { x.muted = true; x.play().catch(() => {}); } if (Math.abs(x.currentTime - a.currentTime) > 0.06) { try { x.currentTime = a.currentTime; } catch {} } });
         }
@@ -337,11 +337,12 @@ export default function SharedListen() {
     const a = audio.current; if (!a) return Promise.reject();
     a.muted = false;
     const p = a.play();
-    nearOf(a).forEach((x) => { x.muted = true; try { x.currentTime = a.currentTime; } catch {} x.play().catch(() => {}); });
+    nearOf(a).forEach((x) => { x.muted = true; try { x.currentTime = a.currentTime; } catch {} x.play().then(() => { if (aheadOf(a) < 20) x.pause(); }).catch(() => {}); }); // unlocked by the tap, then waits its turn
     return p.then(() => setPlaying(true));
   };
   // the one other version most likely to be compared (the next one in the list) plays along silently so switching is instant;
   // the rest wait, so they don't eat the bandwidth the one you hear needs
+  function aheadOf(a) { try { const t = a.currentTime; for (let k = 0; k < a.buffered.length; k++) if (a.buffered.start(k) <= t + 0.1 && a.buffered.end(k) >= t) return a.buffered.end(k) - t; } catch {} return 0; }
   function nearOf(a) {
     const list = cur?.vlist || [], i = list.findIndex((v) => bank.current[v.id] === a);
     const n = list[i + 1] || list[i - 1];

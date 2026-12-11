@@ -116,7 +116,10 @@ export function PlayerProvider({ eng, children }) {
     return a ? [a] : [];
   };
   // the other versions play along silently, in sync, so switching is instant (started from the same tap)
-  const playSiblings = (a) => siblings().forEach((x) => { x.muted = true; x.preload = 'auto'; try { x.currentTime = a.currentTime; } catch {} x.play().catch(() => {}); });
+  // started silently from the tap (phones need that), but kept paused until the one you hear has buffered well ahead (the frame loop starts it)
+  const playSiblings = (a) => siblings().forEach((x) => { x.muted = true; try { x.currentTime = a.currentTime; } catch {} x.play().then(() => { if (aheadOf(a) < 20) x.pause(); }).catch(() => {}); });
+  // seconds of audio buffered ahead of the playhead
+  const aheadOf = (a) => { try { const t = a.currentTime; for (let k = 0; k < a.buffered.length; k++) if (a.buffered.start(k) <= t + 0.1 && a.buffered.end(k) >= t) return a.buffered.end(k) - t; } catch {} return 0; };
 
   /** Load a song (by id or object) and play it. */
   const play = useCallback(async ({ songId, song, project, versions, versionId, at = 0, queue: q, autoplay = true, handoff = null }) => {
@@ -301,7 +304,7 @@ export function PlayerProvider({ eng, children }) {
       const r = rot.current, dt = Math.min(0.05, (ts - (r.last || ts)) / 1000); r.last = ts;
       const a = curAudio();
       if (a && playing && ts - r.lastSet > 200) { r.lastSet = ts; setTime(a.currentTime); }
-      if (a && playing && !a.paused && ts - warm.current > 1000) {
+      if (a && playing && !a.paused && ts - warm.current > 1000 && aheadOf(a) > 20) { // only once the song you hear has a healthy cushion: otherwise the other version steals its bandwidth and it stutters
         warm.current = ts;
         siblings().forEach((x) => { if (x.paused) { x.muted = true; x.play().catch(() => {}); } if (Math.abs(x.currentTime - a.currentTime) > 0.06) { try { x.currentTime = a.currentTime; } catch {} } });
       }

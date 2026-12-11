@@ -274,16 +274,17 @@ export default function SharedListen() {
     let done = false;
     const isReady = () => {
       if (done) return; done = true; setReady(true); setBooted(true);
-      Object.values(els).forEach((x) => { if (x !== first && x.preload !== 'auto') x.preload = 'auto'; }); // now the other versions
+      nearOf(first).forEach((x) => { if (x.preload !== 'auto') x.preload = 'auto'; }); // now the version you'd most likely flip to
     };
     const cap = setTimeout(isReady, 1500); // never hold the page longer than this
     first.addEventListener('canplay', isReady, { once: true }); first.addEventListener('loadeddata', isReady, { once: true });
     if (first.readyState >= 3) isReady();
     const all = Object.values(els);
     const onMeta = (e) => { if (e.target === audio.current) setDur(e.target.duration || cur.version.duration || 0); };
-    const onEnd = (e) => { if (e.target !== audio.current) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { setIdx(idx + 1); setTimeout(() => playAll().catch(() => setPlaying(false)), 0); } else setPlaying(false); };
+    const onEnd = (e) => { if (e.target !== audio.current || e.target._handed) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { setIdx(idx + 1); setTimeout(() => playAll().catch(() => setPlaying(false)), 0); } else setPlaying(false); };
     const onStopped = (e) => { if (e.target === audio.current) { all.forEach((x) => x.pause()); setPlaying(false); } }; // another player or tab started
     all.forEach((x) => { x.addEventListener('loadedmetadata', onMeta); x.addEventListener('ended', onEnd); x.addEventListener('ctrl-room:stopped', onStopped); });
+    if (!first.paused) setPlaying(true); // handed over from the end of the last song: already rolling
     let raf;
     let lastSet = 0, lastSync = 0;
     const tick = () => {
@@ -293,13 +294,24 @@ export default function SharedListen() {
         if (now - lastSet > (a.paused ? 120 : 200)) { lastSet = now; setTime((prev) => (Math.abs(prev - a.currentTime) > 0.05 ? a.currentTime : prev)); }
         // last stretch of the song: start loading the next one so it begins with no gap
         if (!a.paused && a.duration && a.duration - a.currentTime < 25 && idx < songs.length - 1) {
-          const nx = songs[idx + 1]; const urls = (nx.vlist?.length ? nx.vlist : [nx.version]).map((v) => v.url);
-          urls.forEach((u) => { if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = 'auto'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
+          const nx = songs[idx + 1];
+          // the version that will play buffers fully; its other versions only fetch their headers (they fill in once it's playing)
+          (nx.vlist?.length ? nx.vlist : [nx.version]).forEach((v) => { const u = v.url; if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = v.id === nx.version.id ? 'auto' : 'metadata'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
+        }
+        // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
+        if (!a.paused && !a._handed && a.duration && a.duration - a.currentTime < 0.09 && idx < songs.length - 1) {
+          const b = preloaded.current[songs[idx + 1].version.url];
+          if (b && b.readyState >= 3) {
+            a._handed = true;
+            try { b.currentTime = 0; } catch {}
+            b.muted = false;
+            b.play().then(() => { a.muted = true; report(); setIdx(idx + 1); }).catch(() => { a._handed = false; });
+          }
         }
         // keep the silent versions lined up with the one you hear
         if (!a.paused && now - lastSync > 1000) {
           lastSync = now;
-          all.forEach((x) => { if (x === a) return; if (x.paused) { x.muted = true; x.play().catch(() => {}); } if (Math.abs(x.currentTime - a.currentTime) > 0.06) { try { x.currentTime = a.currentTime; } catch {} } });
+          nearOf(a).forEach((x) => { if (x.paused) { x.muted = true; x.play().catch(() => {}); } if (Math.abs(x.currentTime - a.currentTime) > 0.06) { try { x.currentTime = a.currentTime; } catch {} } });
         }
         if (!a.paused && t) {
           const d = a.duration || t.duration || 0; t.duration = d;
@@ -325,9 +337,17 @@ export default function SharedListen() {
     const a = audio.current; if (!a) return Promise.reject();
     a.muted = false;
     const p = a.play();
-    Object.values(bank.current).forEach((x) => { if (x === a) return; x.muted = true; try { x.currentTime = a.currentTime; } catch {} x.play().catch(() => {}); });
+    nearOf(a).forEach((x) => { x.muted = true; try { x.currentTime = a.currentTime; } catch {} x.play().catch(() => {}); });
     return p.then(() => setPlaying(true));
   };
+  // the one other version most likely to be compared (the next one in the list) plays along silently so switching is instant;
+  // the rest wait, so they don't eat the bandwidth the one you hear needs
+  function nearOf(a) {
+    const list = cur?.vlist || [], i = list.findIndex((v) => bank.current[v.id] === a);
+    const n = list[i + 1] || list[i - 1];
+    const x = n ? bank.current[n.id] : null;
+    return x && x !== a ? [x] : [];
+  }
   const pauseAll = () => { Object.values(bank.current).forEach((x) => x.pause()); setPlaying(false); };
 
   // lock screen / Control Center: cover art, title, artist and controls

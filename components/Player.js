@@ -435,7 +435,7 @@ function MiniPlayer() {
   return (
     <div className="mini">
       <div className="minibar">
-        <button className="mopen" onClick={() => pl.setExpanded(!pl.expanded)} aria-label={`Open the player for ${c.song.title}`}><Cover as="div" {...artOf(c.song, c.project)} size={120} className="mart spin" /></button>
+        <button className={`mopen ${pl.playing ? 'on' : ''}`} onClick={pl.toggle} aria-label={pl.playing ? `Pause ${c.song.title}` : `Play ${c.song.title}`} title={pl.playing ? 'Pause' : 'Play'}><Cover as="div" {...artOf(c.song, c.project)} size={120} className="mart spin" /><span className="mopen-ico" aria-hidden="true"><svg viewBox="0 0 24 24">{pl.playing ? PAUSE : PLAY}</svg></span></button>
         <button className="mtext" onClick={() => pl.setExpanded(!pl.expanded)}>
           <b><span id="mtitle">{c.song.title}</span>{pl.playing && <span className="eq"><span /><span /><span /></span>}</b>
           <span>{c.project.title}</span>

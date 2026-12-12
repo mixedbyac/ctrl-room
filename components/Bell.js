@@ -34,23 +34,30 @@ export default function Bell() {
         prefOf(notify, 'approvals', 'app') || prefOf(notify, 'downloads', 'app') ? sb.from('updates').select(`id, created_at, body, song_id, ${song}`).eq('from_client', true).gte('created_at', since).order('created_at', { ascending: false }).limit(25) : { data: [] },
         prefOf(notify, 'uploads', 'app') ? sb.from('uploads').select('id, created_at, name, artist, project_id, downloaded_at').gte('created_at', since).order('created_at', { ascending: false }).limit(15) : { data: [] },
       ]);
-      (pl.data || []).filter((x) => (x.listener_email || '').toLowerCase() !== me).forEach((x) => out.push({ id: `p${x.id}`, at: x.started_at, icon: '▶', text: <><b>{x.listener_email ? nameFor(names, x.listener_email) : /share/i.test(x.source || '') ? 'Someone on a share link' : 'Someone'}</b> played <b>{x.songs?.title} {x.versions?.label || ''}</b></>, sub: [x.device, x.source].filter(Boolean).join(' · '), href: `/s/${x.song_id}` }));
-      (no.data || []).forEach((x) => out.push({ id: `n${x.id}`, at: x.created_at, icon: '✎', text: <><b>{x.author_name || 'Client'}</b> left a note on <b>{x.songs?.title}</b>{x.t != null ? ` at ${mmss(x.t)}` : ''}</>, sub: `“${x.body}”`, href: `/s/${x.song_id}#notes` }));
-      (up.data || []).filter((x) => /downloaded/i.test(x.body) && prefOf(notify, 'downloads', 'app')).forEach((x) => out.push({ id: `d${x.id}`, at: x.created_at, icon: '↓', text: <>{x.body.replace(/\.$/, '')}</>, sub: x.songs?.title || '', href: `/s/${x.song_id}` }));
-      (up.data || []).filter((x) => /approv|change/i.test(x.body) && !/downloaded/i.test(x.body) && prefOf(notify, 'approvals', 'app')).forEach((x) => out.push({ id: `u${x.id}`, at: x.created_at, icon: /approv/i.test(x.body) ? '✓' : '↺', text: <><b>{x.songs?.title}</b>: {x.body}</>, sub: x.songs?.projects?.artist || '', href: `/s/${x.song_id}` }));
+      (pl.data || []).filter((x) => (x.listener_email || '').toLowerCase() !== me).forEach((x) => { const who = x.listener_email ? nameFor(names, x.listener_email) : 'Someone'; out.push({ id: `p${x.id}`, g: `p|${who}|${x.song_id}`, at: x.started_at, icon: '▶', line: (n) => <><b>{who}</b> played <b>{x.songs?.title}</b>{n > 1 ? ` ${n}×` : ''}</>, href: `/s/${x.song_id}` }); });
+      (no.data || []).forEach((x) => { const who = (x.author_name || 'Client').split(' ')[0]; out.push({ id: `n${x.id}`, g: `n|${who}|${x.song_id}`, at: x.created_at, icon: '✎', line: (n) => <><b>{who}</b> left {n > 1 ? `${n} notes` : 'a note'} on <b>{x.songs?.title}</b></>, href: `/s/${x.song_id}#notes` }); });
+      (up.data || []).filter((x) => /downloaded/i.test(x.body) && prefOf(notify, 'downloads', 'app')).forEach((x) => out.push({ id: `d${x.id}`, g: `d|${x.song_id}`, at: x.created_at, icon: '↓', line: () => <><b>{x.songs?.title}</b> downloaded</>, href: `/s/${x.song_id}` }));
+      (up.data || []).filter((x) => /approv|change/i.test(x.body) && !/downloaded/i.test(x.body) && prefOf(notify, 'approvals', 'app')).forEach((x) => out.push({ id: `u${x.id}`, at: x.created_at, icon: /approv/i.test(x.body) ? '✓' : '↺', line: () => <><b>{x.songs?.title}</b> {/approv/i.test(x.body) ? 'approved' : 'needs changes'}</>, href: `/s/${x.song_id}` }));
       // a send you've downloaded, or seen in the Portal inbox, isn't new anymore
       let seenUps = new Set(); try { seenUps = new Set(JSON.parse(localStorage.getItem('ctrl-uploads-seen') || '[]')); } catch {}
-      (sends.data || []).forEach((x) => out.push({ id: `s${x.id}`, at: x.created_at, read: !!x.downloaded_at || seenUps.has(x.id), icon: '↑', text: <><b>{x.name}</b> sent files{x.artist ? ` for ${x.artist}` : ''}</>, sub: 'Portal', href: '/portal/inbox' }));
+      (sends.data || []).forEach((x) => out.push({ id: `s${x.id}`, at: x.created_at, read: !!x.downloaded_at || seenUps.has(x.id), icon: '↑', line: () => <><b>{x.name}</b> sent files{x.artist ? ` for ${x.artist}` : ''}</>, href: '/portal/inbox' }));
     } else {
       const [up, no] = await Promise.all([
         prefOf(notify, 'mixes', 'app') ? sb.from('updates').select(`id, created_at, body, song_id, ${song}`).eq('from_client', false).gte('created_at', since).order('created_at', { ascending: false }).limit(30) : { data: [] },
         prefOf(notify, 'notes', 'app') ? sb.from('notes').select(`id, created_at, body, t, author_name, song_id, ${song}`).eq('from_client', false).gte('created_at', since).order('created_at', { ascending: false }).limit(25) : { data: [] },
       ]);
-      (up.data || []).forEach((x) => out.push({ id: `u${x.id}`, at: x.created_at, icon: /ready/i.test(x.body) ? '♪' : '•', text: <><b>{x.songs?.title}</b>: {x.body}</>, sub: x.songs?.projects?.title || '', href: `/s/${x.song_id}` }));
-      (no.data || []).forEach((x) => out.push({ id: `n${x.id}`, at: x.created_at, icon: '✎', text: <><b>Your engineer</b> left a note on <b>{x.songs?.title}</b>{x.t != null ? ` at ${mmss(x.t)}` : ''}</>, sub: `“${x.body}”`, href: `/s/${x.song_id}#notes` }));
+      (up.data || []).forEach((x) => out.push({ id: `u${x.id}`, at: x.created_at, icon: /ready/i.test(x.body) ? '♪' : '•', line: () => /ready to listen/i.test(x.body) ? <>New mix of <b>{x.songs?.title}</b> is ready</> : <><b>{x.songs?.title}</b>: {x.body}</>, href: `/s/${x.song_id}` }));
+      (no.data || []).forEach((x) => out.push({ id: `n${x.id}`, g: `n|eng|${x.song_id}`, at: x.created_at, icon: '✎', line: (n) => <><b>Your engineer</b> {n > 1 ? `left ${n} notes` : 'left a note'} on <b>{x.songs?.title}</b></>, href: `/s/${x.song_id}#notes` }));
     }
     loadedOnce.current = true;
-    setItems(out.filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40));
+    // one line per thing: the same person doing the same thing on the same song within a few hours reads as one ("Kristian left 5 notes on Superman")
+    const rows = [];
+    for (const x of out.filter((y) => y.at).sort((a, b) => b.at.localeCompare(a.at))) {
+      const hit = x.g && rows.find((r) => r.g === x.g && new Date(r.from).getTime() - new Date(x.at).getTime() < 6 * 3600e3);
+      if (hit) { hit.n++; hit.from = x.at; if (!x.read) hit.read = false; continue; }
+      rows.push({ ...x, n: 1, from: x.at });
+    }
+    setItems(rows.map((r) => ({ ...r, text: r.line(r.n) })).slice(0, 30));
   }, [session, eng, names]); // eslint-disable-line
   useEffect(() => { load(); const t = setInterval(load, 60000); window.addEventListener('ctrl-room:bell-refresh', load); return () => { clearInterval(t); window.removeEventListener('ctrl-room:bell-refresh', load); }; }, [load]);
   // Mac app: a banner for anything new since the app opened, and the unread count on the Dock icon
@@ -85,7 +92,7 @@ export default function Bell() {
             {items.length ? items.map((x) => (
               <Link key={x.id} href={x.href} className={`bellitem ${seen && x.at <= seen ? '' : 'new'}`} onClick={() => setOpen(false)}>
                 <span className="bellico">{x.icon}</span>
-                <span className="belltxt"><span>{x.text}</span>{x.sub && <small>{x.sub}</small>}<small className="bellwhen">{ago(x.at)}</small></span>
+                <span className="belltxt">{x.text}</span><small className="bellwhen">{ago(x.at)}</small>
               </Link>
             )) : <p className="bellempty">Nothing new. You’ll see listens, notes and updates here.</p>}
           </div>

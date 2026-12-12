@@ -2518,3 +2518,8 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .side .navitem .navtitle { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side .navitem .navcount { flex: none; margin-left: 6px; }
 .side .navitem:hover { transform: translateX(2px); }
+
+/* note markers: a thin line through the whole waveform down to the numbered dot */
+.wave .mkline { position: absolute; top: 0; bottom: -14px; width: 1px; transform: translateX(-.5px); background: linear-gradient(180deg, rgba(245,213,71,0), rgba(245,213,71,.55) 25%, rgba(245,213,71,.75)); pointer-events: none; z-index: 1; }
+.wave .mkline.done { background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.18) 30%, rgba(255,255,255,.28)); }
+.wave:hover .mkline { opacity: .9; }

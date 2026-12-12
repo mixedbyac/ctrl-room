@@ -37,6 +37,8 @@ export function Scrub({ v, notes, time, dur, seek, eng, plays, header = null }) 
         onPointerUp={() => { drag.current = false; }} onPointerLeave={() => setHover(null)}
         aria-label="Waveform. Click to jump to a point in the song.">
         <canvas ref={cv} />
+        {/* each note gets a thin line through the waveform, top to bottom (like SoundCloud) */}
+        {dur > 0 && vNotes.map((n) => <span key={n.id} className={`mkline ${n.resolved && eng ? 'done' : ''}`} style={{ left: `${(n.t / dur) * 100}%` }} aria-hidden="true" />)}
         {hover != null && <div className="hovert mono" style={{ left: hover }}>{fmt((hover / (wrap.current?.getBoundingClientRect().width || 1)) * dur)}</div>}
       </div>
       <div className="lane" style={rows > 1 ? { height: 24 + (rows - 1) * 20 } : undefined}>

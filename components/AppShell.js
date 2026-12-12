@@ -4,6 +4,8 @@ import { SITE_URL } from '@/lib/site';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { selectWithVersions } from '@/lib/embed';
+import { byRecent } from '@/lib/recent';
 import { supabase } from '@/lib/supabase';
 import Cover from '@/components/Cover';
 import { PlayerProvider } from '@/components/Player';
@@ -60,8 +62,9 @@ export default function AppShell({ children }) {
   const [pmenu, setPmenu] = useState(null); // right-click menu on a sidebar project
   const [showArchived, setShowArchived] = useState(false);
   const reloadProjects = useCallback(async () => {
-    const { data } = await supabase().from('projects').select('*').order('created_at', { ascending: false });
-    setProjects(data || []);
+    // most recently worked on first: the newest version, note or update (or the last time you opened it)
+    const { data } = await selectWithVersions((V) => supabase().from('projects').select(`*, songs(id, ${V}(created_at), notes(created_at), updates(created_at))`).order('created_at', { ascending: false }));
+    setProjects(byRecent(data || []));
     setLoaded(true);
   }, []);
 

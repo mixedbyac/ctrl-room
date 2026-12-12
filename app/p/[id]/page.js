@@ -22,6 +22,7 @@ import Link from 'next/link';
 import PostUpdate from '@/components/PostUpdate';
 import RequestFiles from '@/components/RequestFiles';
 import { useParams } from 'next/navigation';
+import { touchProject } from '@/lib/recent';
 import { supabase, api } from '@/lib/supabase';
 import { useApp, TopBar } from '@/components/AppShell';
 import Cover from '@/components/Cover';
@@ -39,6 +40,7 @@ const filesOnly = (s) => !(s.versions || []).length && !!s.received_at;
 
 export default function ProjectPage() {
   const { id } = useParams();
+  useEffect(() => { touchProject(id); }, [id]); // opening a project counts as working on it (it moves up the list, quietly, next time the list loads)
   const { eng, reloadProjects, canEditArtist } = useApp();
   const [p, setP] = useState(undefined);
   const [panel, setPanel] = useState(null); // 'share' | 'edit' | 'add'

@@ -1,4 +1,5 @@
 'use client';
+import { byRecent } from '@/lib/recent';
 import { useLive } from '@/lib/live';
 import { mergeDuplicateSongs } from '@/lib/mergesongs';
 import { selectWithVersions } from '@/lib/embed';
@@ -34,7 +35,7 @@ function EngineerHome() {
   const [day, setDay] = useState(todayISO());
   const loadProjects = () => selectWithVersions((V) => supabase().from('projects').select(`*, songs(*, ${V}(id,label,created_at), notes(id,resolved,from_client,parent_id,created_at,version_id))`).eq('archived', false).order('created_at', { ascending: false }))
     .then(async ({ data }) => {
-      setProjects(data || []);
+      setProjects(byRecent(data || [])); // most recently worked on first
       // a files-only twin of a real song (same name) gets folded into it, so Home and the song page agree
       if (await mergeDuplicateSongs(data || [])) { loadProjects(); reloadProjects(); }
     });

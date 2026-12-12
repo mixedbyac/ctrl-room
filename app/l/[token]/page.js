@@ -246,9 +246,10 @@ export default function SharedListen() {
     if (!ready || introDone.current) return;
     introDone.current = true;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    setIntro(true);
-    const t = setTimeout(() => setIntro(false), 2200);
-    return () => clearTimeout(t);
+    // start on a fresh frame, after the loader has gone and the page has painted, so the first frames don't drop
+    let t = 0;
+    const f = requestAnimationFrame(() => requestAnimationFrame(() => { setIntro(true); t = setTimeout(() => setIntro(false), 1800); }));
+    return () => { cancelAnimationFrame(f); clearTimeout(t); };
   }, [ready]); // eslint-disable-line
   const switchVersion = (vid) => {
     const nv = cur?.vlist?.find((x) => x.id === vid);

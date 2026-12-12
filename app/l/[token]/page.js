@@ -241,14 +241,16 @@ export default function SharedListen() {
   // each time someone opens the link: a short entrance (cover blooms in, title rises, waveform draws across).
   // Only on opening it, never again while they're in it (switching songs, playing, commenting)
   const [intro, setIntro] = useState(false);
+  const [shown, setShown] = useState(false); // the page stays hidden under the loader until the entrance starts, so nothing flashes first
   const introDone = useRef(false);
+  useEffect(() => { const t = setTimeout(() => setShown(true), 3000); return () => clearTimeout(t); }, []); // never stay hidden
   useEffect(() => {
     if (!ready || introDone.current) return;
     introDone.current = true;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(true); return; }
     // start on a fresh frame, after the loader has gone and the page has painted, so the first frames don't drop
     let t = 0;
-    const f = requestAnimationFrame(() => requestAnimationFrame(() => { setIntro(true); t = setTimeout(() => setIntro(false), 1800); }));
+    const f = requestAnimationFrame(() => requestAnimationFrame(() => { setIntro(true); setShown(true); t = setTimeout(() => setIntro(false), 1800); }));
     return () => { cancelAnimationFrame(f); clearTimeout(t); };
   }, [ready]); // eslint-disable-line
   const switchVersion = (vid) => {
@@ -447,7 +449,7 @@ export default function SharedListen() {
     <main className="lpage">
       {cur && !ready && !booted && <div className="lload" aria-label="Loading"><div className="lload-logo"><img src="/logo.png" alt="" className="lload-dim" /><img src="/logo.png" alt="" className="lload-fill" /></div><span className="lload-bar" aria-hidden="true"><i /></span></div>}
       <CoverTint src={artSrc || undefined} seed={artSeed} />
-      <div className={`lwrap ${intro ? 'lintro' : ''}`}>
+      <div className={`lwrap ${intro ? 'lintro' : ''} ${shown ? '' : 'lpre'}`}>
         <div className="ltop"><img src="/logo.png" alt="" className="llogo" /><span>CTRL ROOM</span></div>
         <div className="lmain">
           <div className="npdisc ldisc" ref={mainRef}><Art src={artSrc} full={artFull} seed={artSeed} size={640} className="npart spin" /><span className="nphole" />

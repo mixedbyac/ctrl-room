@@ -2537,3 +2537,5 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 @keyframes liRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes liWave { from { opacity: 0; transform: scaleY(.3); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lintro * { animation: none !important; } }
+
+.lwrap.lpre .ltop, .lwrap.lpre .lmain { opacity: 0; }

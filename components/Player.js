@@ -158,7 +158,17 @@ export function PlayerProvider({ eng, children }) {
   const pause = useCallback(() => { const a = curAudio(); if (a) a.pause(); siblings().forEach((x) => x.pause()); setPlaying(false); }, []); // eslint-disable-line
   const resume = useCallback(() => { const a = curAudio(); if (a) { a.muted = false; a.play().then(() => setPlaying(true)).catch(() => {}); playSiblings(a); } }, []); // eslint-disable-line
   const toggle = useCallback(() => (playing ? pause() : resume()), [playing, pause, resume]);
-  const seek = useCallback((t) => { const a = curAudio(); if (a) { a.currentTime = Math.max(0, Math.min(t, a.duration || t)); setTime(a.currentTime); siblings().forEach((x) => { try { x.currentTime = a.currentTime; } catch {} }); } }, []); // eslint-disable-line
+  // dragging through a song: the playhead follows your finger right away, but the audio only jumps every ~80ms
+  // (a seek on every pointer move made it choke and stutter); the last spot always lands
+  const seekQ = useRef({ t: null, timer: 0, last: 0 });
+  const seek = useCallback((t) => {
+    const a = curAudio(); if (!a) return;
+    const x = Math.max(0, Math.min(t, a.duration || t)), q = seekQ.current;
+    setTime(x); q.t = x;
+    const apply = () => { q.timer = 0; q.last = performance.now(); if (q.t == null) return; try { a.currentTime = q.t; } catch {} q.t = null; };
+    if (performance.now() - q.last > 80 && !q.timer) apply();
+    else if (!q.timer) q.timer = setTimeout(apply, 80);
+  }, []); // eslint-disable-line
 
   /** Same song, different version, same spot in the song. Seamless: the old one keeps playing until the new one is ready right there. */
   const switching = useRef(0);
@@ -310,7 +320,7 @@ export function PlayerProvider({ eng, children }) {
       }
       const target = playing ? 1 : 0;
       r.vel += (target - r.vel) * (target > r.vel ? 2.2 : 1.1) * dt;
-      if (Math.abs(r.vel) > 0.001 && !phone.current) { r.angle = (r.angle + r.vel * 200 * dt) % 360; document.body.style.setProperty('--rot', r.angle.toFixed(2) + 'deg'); } // phones don't spin covers: skip the work
+      // (covers spin with a CSS animation now; writing a style on <body> every frame made scrolling choppy while music played)
       if (!eng && a && playing && a.duration) listen(a);
       if (a && playing && a.duration && a.duration - a.currentTime < 25) prepareNext();
       // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one

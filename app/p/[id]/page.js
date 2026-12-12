@@ -237,7 +237,6 @@ export default function ProjectPage() {
         {pageOver && <div className="pagedrop" aria-hidden="true"><b>Drop mixes</b><span>They go to the matching songs. Drop on a song to stack it as that song’s next version.</span></div>}
         <div className="phero">
           <div className="sleevewrap">
-            <div className="record"><div className="vinyl spin"><Cover as="div" seed={p.seed} path={p.cover_path} size={240} className="lbl" /></div></div>
             <div className="sleeve hascm"><Cover seed={p.seed} path={p.cover_path} size={600} alt={`${p.title} cover`} />
               {canEdit && <CoverMenu table="projects" row={p} viaAdmin={viaAdmin} onChange={() => { load(); reloadProjects(); }} />}</div>
           </div>

@@ -2484,3 +2484,14 @@ body::after {
 .mopen-ico svg { width: 42%; height: 42%; fill: #fff; }
 .mopen:hover .mopen-ico, .mopen:focus-visible .mopen-ico, .mopen:not(.on) .mopen-ico { opacity: 1; }
 .mopen:active { transform: scale(.92); transition: transform .08s; }
+
+/* no vinyl: covers are square everywhere (song page, full player); only the little mini-player cover spins, in CSS */
+.bigdisc { border-radius: 18px !important; }
+.bigdisc .art, .bigdisc .art.spin { border-radius: 18px !important; transform: none !important; animation: none !important; }
+.bigdisc .art::before, .bigdisc::after { display: none !important; }
+.npdisc { border-radius: 18px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.9); }
+.npart, .npart.spin { border-radius: 18px !important; transform: none !important; animation: none !important; }
+.npart::before, .nphole { display: none !important; }
+.spin { transform: none; }
+.mini .mart.spin { transform: none; animation: dzspin 8s linear infinite; animation-play-state: paused; border-radius: 50%; }
+body.playing .mini .mart.spin { animation-play-state: running; }

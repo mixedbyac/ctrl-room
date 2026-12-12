@@ -410,7 +410,13 @@ export default function SharedListen() {
     setIdx(i); setPlaying(false);
     setTimeout(() => playAll().catch(() => {}), 50);
   };
-  const seek = (t) => { Object.values(bank.current).forEach((x) => { try { x.currentTime = t; } catch {} }); setTime(t); };
+  // dragging: the playhead moves right away, the audio jumps at most every ~80ms (smooth instead of choppy), the last spot always lands
+  const seekQ = useRef({ t: null, timer: 0, last: 0 });
+  const seek = (t) => {
+    const q = seekQ.current; setTime(t); q.t = t;
+    const apply = () => { q.timer = 0; q.last = performance.now(); if (q.t == null) return; const a = audio.current; if (a) { try { a.currentTime = q.t; } catch {} } q.t = null; };
+    if (performance.now() - q.last > 80 && !q.timer) apply(); else if (!q.timer) q.timer = setTimeout(apply, 80);
+  };
   useEffect(() => {
     const k = (e) => { if (e.code === 'Space' && !e.target.closest('input,textarea,button')) { e.preventDefault(); toggle(); } };
     document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k);

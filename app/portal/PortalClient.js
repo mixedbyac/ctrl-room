@@ -416,7 +416,7 @@ function BigDrop({ target, err, sending, pct, progress, me, onSend }) {
         {target && <>
           <div className="bdicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg></div>
           <h1 className="up">{sending ? `Sending ${pct}%` : count ? `${count} file${count > 1 ? 's' : ''} · ${fmtBytes(bytes)}` : 'Drop files'}</h1>
-          <p className="bdsub">{sending ? (progress.file || 'Keep this page open') : <>for <b>{target.title}</b></>}</p>
+          <p className="bdsub">{sending ? (progress.file || 'Keep this page open') : <>for <b>{target.title}</b>{target.artist ? <> by <b>{target.artist}</b></> : null}</>}</p>
           {sending && <div className="pbar"><i style={{ width: `${pct}%` }} /></div>}
           {!sending && !count && <div className="dzbtns"><button type="button" className="btn" onClick={() => pick.current?.click()}>Choose files</button><button type="button" className="btn" onClick={() => pickDir.current?.click()}>Choose a folder</button></div>}
           {!sending && count > 0 && <>

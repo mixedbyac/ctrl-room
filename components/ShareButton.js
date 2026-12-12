@@ -49,45 +49,42 @@ export default function ShareButton({ kind, id, eng, title, open: openProp, onOp
         <div className="sharepop" role="dialog" aria-label={`Share this ${what}`}>
           <p className="shtitle">Share this {what}</p>
           {!st && !msg && <p className="muted small">Getting the link…</p>}
-          {st?.allowed && <>
-            <p className="muted small">Anyone with the link can listen{kind === 'project' ? ' to every song' : ''}. No account needed. They can’t see your private notes.</p>
-            {eng && st.plays?.length > 0 && <div className="shplays small muted">{st.plays.slice(0, 4).map((x) => <div key={x.title}><b style={{ color: 'var(--ink)' }}>{x.title}</b>: plays {x.first} first · {x.all.join(', ') || 'no versions'}</div>)}</div>}
-            <div className="shlink"><input readOnly value={st.url} onFocus={(e) => e.target.select()} aria-label="Share link" /></div>
-            <div className="row-actions">
-              <button className={`btn small primary copybtn ${copied ? 'done' : ''}`} onClick={copy} aria-live="polite">{copied ? '✓ Copied' : 'Copy link'}</button>
-              {canNative && <button className="btn small" onClick={native}>Share…</button>}
+          {st?.allowed && (
+            <div className="row-actions shmain">
+              <button className={`btn primary copybtn ${copied ? 'done' : ''}`} onClick={copy} aria-live="polite" title={st.url}>{copied ? '✓ Copied' : 'Copy link'}</button>
+              {canNative && <button className="btn" onClick={native}>Share…</button>}
             </div>
-          </>}
+          )}
           {st && !st.allowed && !eng && <p className="muted small">Sharing is turned off for this {st.projectSharing ? what : 'project'}.</p>}
-          {eng && st && <div className="shopts">
-            <label className="shrow">
-              <span><b>Allow sharing</b><span className="muted small">{st.sharing ? 'Clients and anyone with the link can listen.' : 'Only people you’ve invited can listen.'}</span></span>
-              <button className="switch" role="switch" aria-checked={st.sharing} disabled={busy} onClick={() => call({ action: 'set', on: !st.sharing })}><i /></button>
-            </label>
-            <label className="shrow">
-              <span><b>Comments on the link</b><span className="muted small">{st.comments ? 'People with the link can comment and react. Your notes show on the link too.' : 'Off: notes stay private to you and the project team.'}</span></span>
-              <button className="switch" role="switch" aria-checked={!!st.comments} disabled={busy} onClick={() => call({ action: 'comments', on: !st.comments })}><i /></button>
-            </label>
-            <label className="shrow">
-              <span><b>All versions on the link</b><span className="muted small">{st.versions ? 'People can flip between every version (and the demo).' : 'Off: only the current mix plays.'}</span></span>
-              <button className="switch" role="switch" aria-checked={!!st.versions} disabled={busy} onClick={() => call({ action: 'versions', on: !st.versions })}><i /></button>
-            </label>
-            <label className="shrow">
-              <span><b>Approve button on the link</b><span className="muted small">{st.approve ? 'The artist’s team can approve right from the link (they sign in first).' : 'Off: they approve from CTRL ROOM.'}</span></span>
-              <button className="switch" role="switch" aria-checked={!!st.approve} disabled={busy} onClick={() => call({ action: 'approve', on: !st.approve })}><i /></button>
-            </label>
-            <div className="shdl">
-              <b>Downloads</b>
-              <div className="seg3" role="radiogroup" aria-label="Who can download from the link">
-                {[['off', 'Off'], ['team', 'Team'], ['anyone', 'Anyone']].map(([m, l]) => (
-                  <button key={m} type="button" role="radio" aria-checked={(st.downloads || 'off') === m} disabled={busy} onClick={() => (st.downloads || 'off') !== m && call({ action: 'downloads', mode: m })}>{l}</button>
+          {eng && st && !st.allowed && st.projectSharing !== false && <button className="btn primary" disabled={busy} onClick={() => call({ action: 'set', on: true })}>Turn on sharing</button>}
+          {eng && st && kind === 'song' && !st.projectSharing && <p className="muted small">Sharing is off for the whole project. Turn it on from the project page.</p>}
+          {eng && st && (
+            <details className="shmore">
+              <summary>Link settings</summary>
+              <div className="shopts">
+                {[
+                  ['Sharing', st.sharing, () => call({ action: 'set', on: !st.sharing }), 'Anyone with the link can listen. No account needed.'],
+                  ['Comments', !!st.comments, () => call({ action: 'comments', on: !st.comments }), 'People with the link can comment and react.'],
+                  ['All versions', !!st.versions, () => call({ action: 'versions', on: !st.versions }), 'People can flip between every version and the demo.'],
+                  ['Approve button', !!st.approve, () => call({ action: 'approve', on: !st.approve }), 'The artist’s team can approve right from the link.'],
+                ].map(([label, on, fn, tip]) => (
+                  <label className="shrow" key={label} title={tip}>
+                    <b>{label}</b>
+                    <button className="switch" role="switch" aria-checked={on} aria-label={label} disabled={busy} onClick={fn}><i /></button>
+                  </label>
                 ))}
+                <div className="shrow">
+                  <b>Downloads</b>
+                  <div className="seg3" role="radiogroup" aria-label="Who can download from the link">
+                    {[['off', 'Off'], ['team', 'Team'], ['anyone', 'Anyone']].map(([m, l]) => (
+                      <button key={m} type="button" role="radio" aria-checked={(st.downloads || 'off') === m} disabled={busy} onClick={() => (st.downloads || 'off') !== m && call({ action: 'downloads', mode: m })}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                {st.allowed && <button className="shreset" disabled={busy} onClick={() => { if (confirm('Make a new link? The old one will stop working.')) call({ action: 'reset' }); }}>Reset link</button>}
               </div>
-              <span className="muted small">{st.downloads === 'anyone' ? 'Anyone with the link can download.' : st.downloads === 'team' ? 'Only the artist’s team, signed in, can download.' : 'Listen only. Nobody can download from the link.'}</span>
-            </div>
-            {kind === 'song' && !st.projectSharing && <p className="muted small">Sharing is off for the whole project, so this song can’t be shared either. Turn it on from the project page.</p>}
-            {st.allowed && <button className="btn small quiet" disabled={busy} onClick={() => { if (confirm('Make a new link? The old one will stop working.')) call({ action: 'reset' }); }}>Reset link</button>}
-          </div>}
+            </details>
+          )}
           {msg && <p className="toast-inline">{msg}</p>}
         </div>
       )}

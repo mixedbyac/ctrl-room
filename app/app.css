@@ -2495,3 +2495,18 @@ body::after {
 .spin { transform: none; }
 .mini .mart.spin { transform: none; animation: dzspin 8s linear infinite; animation-play-state: paused; border-radius: 50%; }
 body.playing .mini .mart.spin { animation-play-state: running; }
+
+/* share: one big Copy link, everything else folded under "Link settings" */
+.sharepop .shmain { gap: 8px; }
+.sharepop .shmain .btn { flex: 1; justify-content: center; }
+.shmore { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.shmore > summary { list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0; display: flex; align-items: center; gap: 6px; }
+.shmore > summary::-webkit-details-marker { display: none; }
+.shmore > summary::after { content: "▾"; font-size: 10px; transition: transform .15s; }
+.shmore[open] > summary::after { transform: rotate(180deg); }
+.shmore > summary:hover { color: var(--ink); }
+.shmore .shopts { display: grid; gap: 2px; margin-top: 6px; }
+.shmore .shrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 13.5px; }
+.shmore .shrow b { font-weight: 550; }
+.shreset { justify-self: start; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.shreset:hover { color: #ff7a6b; }

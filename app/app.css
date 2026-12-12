@@ -2547,8 +2547,8 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 
 /* ---------- project drop links (sendfileshere.com/?to=…): a little life ---------- */
 /* arriving: the box blooms in, then the icon, title, project name and buttons rise in turn */
-.bigdrop:not(.minidrop) .bdbox { animation: bdIn .7s cubic-bezier(.2,.9,.25,1.04) both; will-change: opacity, transform; position: relative; }
-.bigdrop:not(.minidrop) .bdbox > * { animation: liRise .55s cubic-bezier(.2,.9,.25,1) both; }
+.bigdrop:not(.minidrop) .bdbox { animation: bdIn .7s cubic-bezier(.2,.9,.25,1.04) backwards; will-change: opacity, transform; position: relative; }
+.bigdrop:not(.minidrop) .bdbox > * { animation: liRise .55s cubic-bezier(.2,.9,.25,1) backwards; } /* backwards: once in, hover/drag transforms work */
 .bigdrop:not(.minidrop) .bdbox > :nth-child(1) { animation-delay: .15s; }
 .bigdrop:not(.minidrop) .bdbox > :nth-child(2) { animation-delay: .25s; }
 .bigdrop:not(.minidrop) .bdbox > :nth-child(3) { animation-delay: .33s; }

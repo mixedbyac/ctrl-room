@@ -2544,3 +2544,37 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .archnote { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border-radius: 14px; font-size: 14px; color: var(--ink);
   background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid var(--line); }
 .archnote svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+
+/* ---------- project drop links (sendfileshere.com/?to=…): a little life ---------- */
+/* arriving: the box blooms in, then the icon, title, project name and buttons rise in turn */
+.bigdrop:not(.minidrop) .bdbox { animation: bdIn .7s cubic-bezier(.2,.9,.25,1.04) both; will-change: opacity, transform; position: relative; }
+.bigdrop:not(.minidrop) .bdbox > * { animation: liRise .55s cubic-bezier(.2,.9,.25,1) both; }
+.bigdrop:not(.minidrop) .bdbox > :nth-child(1) { animation-delay: .15s; }
+.bigdrop:not(.minidrop) .bdbox > :nth-child(2) { animation-delay: .25s; }
+.bigdrop:not(.minidrop) .bdbox > :nth-child(3) { animation-delay: .33s; }
+.bigdrop:not(.minidrop) .bdbox > :nth-child(4) { animation-delay: .41s; }
+.bigdrop:not(.minidrop) .bdbox > :nth-child(n+5) { animation-delay: .48s; }
+@keyframes bdIn { from { opacity: 0; transform: scale(.96) translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes liRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* waiting for files: the arrow floats, and a soft glow breathes around the box */
+.bigdrop .bdbox:not(.has) .bdicon svg { animation: bdFloat 2.6s ease-in-out infinite; }
+@keyframes bdFloat { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-4px); } }
+.bigdrop:not(.minidrop) .bdbox::after { content: ""; position: absolute; inset: -2px; border-radius: 28px; pointer-events: none; box-shadow: 0 0 0 0 rgba(245,213,71,0), 0 0 60px -10px rgba(245,213,71,.18); opacity: 0; animation: bdGlow 3.2s ease-in-out 1s infinite; }
+.bigdrop .bdbox.has::after { animation: none; opacity: 0; }
+@keyframes bdGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+/* dragging files over: the box leans in and the arrow jumps */
+.bigdrop .bdbox.hot { transform: scale(1.02); transition: transform .25s cubic-bezier(.34,1.56,.64,1), border-color .2s, background .2s; }
+.bigdrop .bdbox.hot .bdicon { transform: scale(1.12); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.bigdrop .bdbox.hot .bdicon svg { animation: bdJump .6s cubic-bezier(.34,1.56,.64,1) infinite alternate; }
+@keyframes bdJump { from { transform: translateY(3px); } to { transform: translateY(-8px); } }
+/* files added: each row slides in */
+.bigdrop .bdlist li { animation: bdRow .35s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes bdRow { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+/* sending: the bar shimmers */
+.bigdrop .pbar i { position: relative; overflow: hidden; }
+.bigdrop .pbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: translateX(-100%); animation: bdShine 1.3s ease-in-out infinite; }
+@keyframes bdShine { to { transform: translateX(100%); } }
+/* sent: the check pops */
+.bigdrop .bdcheck { animation: bdPop .6s cubic-bezier(.34,1.56,.64,1) .1s both; }
+@keyframes bdPop { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bigdrop *, .bigdrop .bdbox, .bigdrop .bdbox::after { animation: none !important; transition: none !important; } }

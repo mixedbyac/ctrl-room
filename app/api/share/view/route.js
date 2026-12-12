@@ -25,7 +25,8 @@ export async function GET(req) {
     if (!project) return fail('This link isn’t valid anymore.', 404);
     ({ data: songs } = await db.from('songs').select('*').eq('project_id', project.id).neq('sharing', false).order('position'));
   }
-  if (!project || project.sharing === false || project.archived) return fail('Sharing is turned off for this project.', 403);
+  if (project?.archived) return fail('This project is in the archives. Ask your engineer to grab it from the archives.', 410);
+  if (!project || project.sharing === false) return fail('Sharing is turned off for this project.', 403);
   const { data: lockInv } = await db.from('invoices').select('id').eq('project_id', project.id).eq('lock', true).eq('status', 'unpaid').limit(1).then((r) => r, () => ({ data: null }));
   if (lockInv?.length) return fail('This music isn’t available right now.', 403);
 

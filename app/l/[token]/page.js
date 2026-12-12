@@ -439,7 +439,7 @@ export default function SharedListen() {
 
   if (data === undefined) return <div className="boot"><img src="/logo.png" alt="" className="bootlogo" /></div>;
   if (!data) return (
-    <main className="lpage lempty"><img src="/logo.png" alt="" className="llogo" /><h1 className="up">Link unavailable</h1><p className="muted">{err}</p></main>
+    <main className="lpage lempty"><img src="/logo.png" alt="" className="llogo" /><h1 className="up">{/archive/i.test(err) ? 'In the archives' : 'Link unavailable'}</h1><p className="muted">{err}</p></main>
   );
 
   const p = data.project, ar = data.artist;

@@ -2539,3 +2539,8 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 @media (prefers-reduced-motion: reduce) { .lintro * { animation: none !important; } }
 
 .lwrap.lpre .ltop, .lwrap.lpre .lmain { opacity: 0; }
+
+/* archived project note */
+.archnote { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border-radius: 14px; font-size: 14px; color: var(--ink);
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid var(--line); }
+.archnote svg { width: 18px; height: 18px; flex: none; color: var(--muted); }

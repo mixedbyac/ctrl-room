@@ -238,6 +238,17 @@ export default function SharedListen() {
   const preloaded = useRef({}); // url -> Audio, the next song getting ready
   const [ready, setReady] = useState(false);
   const [booted, setBooted] = useState(false); // the logo shows only on the first load
+  // first time someone opens this link: a short entrance (cover blooms in, title rises, waveform draws across). Once only per link and device
+  const [intro, setIntro] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const k = `ctrl-room:opened-link:${token}`;
+    let seen = true; try { seen = !!localStorage.getItem(k); localStorage.setItem(k, '1'); } catch {}
+    if (seen || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    setIntro(true);
+    const t = setTimeout(() => setIntro(false), 2200);
+    return () => clearTimeout(t);
+  }, [ready]); // eslint-disable-line
   const switchVersion = (vid) => {
     const nv = cur?.vlist?.find((x) => x.id === vid);
     if (!nv || nv.id === cur.version.id) return;
@@ -432,9 +443,9 @@ export default function SharedListen() {
   const name = ar?.display_name || p.artist;
   return (
     <main className="lpage">
-      {cur && !ready && !booted && <div className="lload" aria-label="Loading"><img src="/logo.png" alt="" /></div>}
+      {cur && !ready && !booted && <div className="lload" aria-label="Loading"><div className="lload-logo"><img src="/logo.png" alt="" className="lload-dim" /><img src="/logo.png" alt="" className="lload-fill" /></div><span className="lload-bar" aria-hidden="true"><i /></span></div>}
       <CoverTint src={artSrc || undefined} seed={artSeed} />
-      <div className="lwrap">
+      <div className={`lwrap ${intro ? 'lintro' : ''}`}>
         <div className="ltop"><img src="/logo.png" alt="" className="llogo" /><span>CTRL ROOM</span></div>
         <div className="lmain">
           <div className="npdisc ldisc" ref={mainRef}><Art src={artSrc} full={artFull} seed={artSeed} size={640} className="npart spin" /><span className="nphole" />

@@ -2523,3 +2523,16 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .wave .mkline { position: absolute; top: 0; bottom: -14px; width: 1px; transform: translateX(-.5px); background: linear-gradient(180deg, rgba(245,213,71,0), rgba(245,213,71,.55) 25%, rgba(245,213,71,.75)); pointer-events: none; z-index: 1; }
 .wave .mkline.done { background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.18) 30%, rgba(255,255,255,.28)); }
 .wave:hover .mkline { opacity: .9; }
+
+/* share link, first visit: a short entrance (cover blooms in, words rise in turn, waveform draws across) */
+.lintro .ltop { animation: liRise .6s cubic-bezier(.2,.9,.25,1) both; }
+.lintro .ldisc { animation: liBloom 1s cubic-bezier(.2,.9,.25,1.06) .05s both; }
+.lintro .leyebrow { animation: liRise .6s cubic-bezier(.2,.9,.25,1) .35s both; }
+.lintro .linfo .ttl { animation: liRise .7s cubic-bezier(.2,.9,.25,1) .45s both; }
+.lintro .lartist, .lintro .lcredit { animation: liRise .6s cubic-bezier(.2,.9,.25,1) .58s both; }
+.lintro .lwavebox { animation: liDraw 1.1s cubic-bezier(.65,0,.35,1) .7s both; }
+.lintro .lacts, .lintro .nptimes { animation: liRise .6s cubic-bezier(.2,.9,.25,1) 1s both; }
+@keyframes liBloom { from { opacity: 0; transform: scale(.86); filter: blur(16px) saturate(1.4); } 60% { filter: blur(0) saturate(1.1); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes liRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes liDraw { from { clip-path: inset(0 100% 0 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lintro * { animation: none !important; } }

@@ -238,13 +238,14 @@ export default function SharedListen() {
   const preloaded = useRef({}); // url -> Audio, the next song getting ready
   const [ready, setReady] = useState(false);
   const [booted, setBooted] = useState(false); // the logo shows only on the first load
-  // first time someone opens this link: a short entrance (cover blooms in, title rises, waveform draws across). Once only per link and device
+  // each time someone opens the link: a short entrance (cover blooms in, title rises, waveform draws across).
+  // Only on opening it, never again while they're in it (switching songs, playing, commenting)
   const [intro, setIntro] = useState(false);
+  const introDone = useRef(false);
   useEffect(() => {
-    if (!ready) return;
-    const k = `ctrl-room:opened-link:${token}`;
-    let seen = true; try { seen = !!localStorage.getItem(k); localStorage.setItem(k, '1'); } catch {}
-    if (seen || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (!ready || introDone.current) return;
+    introDone.current = true;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     setIntro(true);
     const t = setTimeout(() => setIntro(false), 2200);
     return () => clearTimeout(t);

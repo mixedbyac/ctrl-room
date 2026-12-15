@@ -17,8 +17,8 @@ async function ask(token, body) {
 }
 
 /** One song, from a share link. */
-export async function downloadSong(token, songId) {
-  try { say('Getting the file…'); const j = await ask(token, { songId }); save(j.files[0].download, j.files[0].name); say(''); }
+export async function downloadSong(token, songId, format) {
+  try { say(format === 'mp3' ? 'Making the MP3…' : 'Getting the file…'); const j = await ask(token, { songId, format }); save(j.files[0].download, j.files[0].name); say(''); }
   catch (e) { say(e.message); }
 }
 
@@ -32,7 +32,8 @@ export function SongDownloadIcon({ token, song }) {
 }
 
 /** The main Download button on a share link: every song as one zip (or the song, on a one-song link). */
-export default function LinkDownload({ token, mode, song, many }) {
+export default function LinkDownload({ token, mode, song, many, mp3 = false }) {
+  const [pick, setPick] = useState(false); // WAV or MP3, once a mix is approved
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -41,11 +42,13 @@ export default function LinkDownload({ token, mode, song, many }) {
     window.addEventListener('ctrl-room:dl-msg', on);
     return () => { window.removeEventListener('ctrl-room:dl-msg', on); clearTimeout(t); };
   }, []);
-  const all = async () => {
-    if (!many) return downloadSong(token, song.id);
+  const all = async (format) => {
+    setPick(false);
+    if (!many) return downloadSong(token, song.id, format);
     setBusy(true);
     try {
-      const j = await ask(token, {});
+      if (format === 'mp3') say('Making the MP3s…');
+      const j = await ask(token, { format });
       const files = [];
       for (let i = 0; i < j.files.length; i++) {
         say(`Getting ${i + 1} of ${j.files.length}…`);
@@ -62,8 +65,14 @@ export default function LinkDownload({ token, mode, song, many }) {
   const signin = mode === 'team' && /team/i.test(msg);
   return (
     <span className="ldl">
-      <button className="lcommentbtn" onClick={all} disabled={busy} title={many ? 'Download all' : 'Download'} aria-label={many ? 'Download all' : 'Download'}>{DL_ICON}<span>{many ? 'Download all' : 'Download'}</span></button>
-      {msg && <span className="ldlmsg" role="status">{msg}{signin && <> <a className="link" href={`/login?next=${encodeURIComponent(`/l/${token}`)}`}>Sign in</a></>}</span>}
+      <button className="lcommentbtn" onClick={() => (mp3 ? setPick(!pick) : all())} aria-expanded={mp3 ? pick : undefined} disabled={busy} title={many ? 'Download all' : 'Download'} aria-label={many ? 'Download all' : 'Download'}>{DL_ICON}<span>{many ? 'Download all' : 'Download'}</span></button>
+      {pick && (
+        <span className="ldlpick" role="menu">
+          <button role="menuitem" onClick={() => all()}><b>WAV</b><small>Full quality</small></button>
+          <button role="menuitem" onClick={() => all('mp3')}><b>MP3</b><small>256 kbps · {many ? 'approved mixes' : 'smaller file'}</small></button>
+        </span>
+      )}
+            {msg && <span className="ldlmsg" role="status">{msg}{signin && <> <a className="link" href={`/login?next=${encodeURIComponent(`/l/${token}`)}`}>Sign in</a></>}</span>}
     </span>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import { warmMp3 } from '@/lib/mp3client';
 import { useLive } from '@/lib/live';
 import { exportToLogic } from '@/lib/midimarkers';
 import { emailArtistOn, setEmailArtist, notifyArtist } from '@/lib/notifyartist';
@@ -277,6 +278,7 @@ function Decision({ eng, song, v, versions, notes, reload, setMsg, setTab }) {
         setConfirming(false);
         if (error) return setErr(error.message);
         pingPush({ kind: 'approve', songId: song.id });
+        warmMp3(song.id);
         document.querySelector('.bigdisc')?.classList.add('stamp'); setTimeout(() => document.querySelector('.bigdisc')?.classList.remove('stamp'), 1500);
         reload();
       }}>Yes, approve {v.label}</button></div>;

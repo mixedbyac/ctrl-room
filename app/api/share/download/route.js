@@ -1,9 +1,11 @@
 import { limit } from '@/lib/ratelimit';
 import { admin, userFrom, canSee, isEngineer, json, fail } from '@/lib/server';
 import { recordDownload } from '@/lib/dlserver';
+import { ensureMp3, isWav } from '@/lib/mp3';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300; // MP3s are made on the spot if they weren't made at approval
 
 const isDemo = (v) => /^demo\b/i.test(String(v?.label || ''));
 const pickVersion = (s, vs) => vs.find((v) => v.id === s.approved_version) || vs.find((v) => v.id === s.active_version) || vs.filter((v) => !isDemo(v)).at(-1) || vs[vs.length - 1];
@@ -11,7 +13,7 @@ const safe = (s) => String(s || 'Untitled').replace(/[\\/:*?"<>|]+/g, '-').trim(
 const ext = (v) => (v.file_name || '').match(/\.[a-z0-9]{2,5}$/i)?.[0] || '';
 
 // Download from a share link, if the engineer allowed it: settings.share_downloads = 'anyone' | 'team' (default off).
-// body: { t, songId? }  (no songId = every song on the link). Returns [{ name, url, download }].
+// body: { t, songId?, format?: 'mp3' }  (no songId = every song on the link; mp3 = 256 kbps copies of approved WAV mixes). Returns [{ name, url, download }].
 export async function POST(req) {
   const slow = limit(req, 'share-dl', 60, 600000); if (slow) return slow;
   const b = await req.json().catch(() => null);
@@ -46,17 +48,21 @@ export async function POST(req) {
   for (const s of pick) {
     const vs = (allV || []).filter((v) => v.song_id === s.id);
     if (!vs.length) continue;
-    const v = pickVersion(s, vs);
-    let name = `${safe(s.title)}${ext(v)}`;
+    const mp3 = b.format === 'mp3';
+    const v = mp3 ? vs.find((x) => x.id === s.approved_version) : pickVersion(s, vs);
+    if (mp3 && (s.status !== 'approved' || !v || !isWav(v))) continue;
+    let path = v.storage_path;
+    if (mp3) { try { path = await ensureMp3(db, v); } catch { continue; } }
+    let name = `${safe(s.title)}${mp3 ? '.mp3' : ext(v)}`;
     const k = name.toLowerCase(); seen[k] = (seen[k] || 0) + 1;
     if (seen[k] > 1) name = name.replace(/(\.[a-z0-9]+)?$/i, ` (${seen[k]})$1`);
     const [{ data: u }, { data: d }] = await Promise.all([
-      db.storage.from('mixes').createSignedUrl(v.storage_path, 900),
-      db.storage.from('mixes').createSignedUrl(v.storage_path, 900, { download: name }),
+      db.storage.from('mixes').createSignedUrl(path, 900),
+      db.storage.from('mixes').createSignedUrl(path, 900, { download: name }),
     ]);
     if (u?.signedUrl) files.push({ name, url: u.signedUrl, download: d?.signedUrl || u.signedUrl });
   }
-  if (!files.length) return fail('Nothing to download yet.', 404);
+  if (!files.length) return fail(b.format === 'mp3' ? 'The MP3 comes once a WAV mix is approved.' : 'Nothing to download yet.', 404);
   try { // tell the engineer (not for the engineer's own downloads)
     const user = await userFrom(req).catch(() => null);
     if (!user || !(await isEngineer(user))) {
@@ -65,5 +71,5 @@ export async function POST(req) {
       await recordDownload(db, { items, who, project, via: 'link' });
     }
   } catch {}
-  return json({ files, zipName: `${safe(project.artist ? `${project.artist} - ${project.title}` : project.title)}.zip` });
+  return json({ files, zipName: `${safe(project.artist ? `${project.artist} - ${project.title}` : project.title)}${b.format === 'mp3' ? ' (MP3)' : ''}.zip` });
 }

@@ -472,7 +472,7 @@ export default function SharedListen() {
               {data.approve !== false && !isDemoV(cur.version) && <ApproveButton songId={cur.id} versionId={cur.version.id} label={cur.version.label} title={cur.title} approved={cur.approved && (!cur.approvedVersion || cur.approvedVersion === cur.version.id)} signInHref={`/login?next=${encodeURIComponent(`/l/${token}`)}`} tipKey="cr_tip_approve_link" />}
               {canComment && <button className="lcommentbtn" title="Comment at this moment" onClick={() => { if (big) { setBig(null); return; } if (!playing) toggle(); setBig({ compose: true }); }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3v-3H5a1 1 0 01-1-1V6a1 1 0 011-1z" /></svg>Comment at {mmss(time)}</button>}
-              {data.downloads && data.downloads !== 'off' && <LinkDownload token={token} mode={data.downloads} song={cur} many={data.kind === 'project' && songs.length > 1} />}
+              {data.downloads && data.downloads !== 'off' && <LinkDownload token={token} mode={data.downloads} song={cur} many={data.kind === 'project' && songs.length > 1} mp3={data.kind === 'project' && songs.length > 1 ? songs.some((x) => x.approved) : !!cur.approved} />}
               </div>
             </> : <p className="muted">There’s nothing to play here yet.</p>}
               {data.kind === 'project' && songs.length > 1 && (

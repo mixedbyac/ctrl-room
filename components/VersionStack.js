@@ -1,6 +1,7 @@
 'use client';
 import NotifyClient from '@/components/NotifyClient';
 import { pingDownload } from '@/lib/pushclient';
+import { downloadMp3, isWavFile } from '@/lib/mp3client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase, api } from '@/lib/supabase';
@@ -106,7 +107,7 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
     if (error) return setMsg(error.message);
     if (!gone?.length) return setMsg(`Couldn’t delete ${v.label}. Refresh the page and try again.`);
     window.dispatchEvent(new CustomEvent('ctrl-room:versions', { detail: { songId: song.id } }));
-    if (v.storage_path) await sb.storage.from('mixes').remove([v.storage_path]).catch(() => {});
+    if (v.storage_path) await sb.storage.from('mixes').remove([v.storage_path, `mp3/${v.id}.mp3`]).catch(() => {});
     setMsg(`Deleted ${v.label}.`); onChange?.();
   };
   const download = async (v) => {
@@ -165,6 +166,7 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
                   <button role="menuitem" onClick={() => { setMenu(null); play(v); }}>{on && pl.playing ? 'Pause' : 'Play'}</button>
                   <Link role="menuitem" href={`/s/${song.id}?v=${v.id}`}>Open with notes</Link>
                   {v.storage_path && (eng || project?.allow_download) && <button role="menuitem" onClick={() => download(v)}>Download {v.label}</button>}
+                  {v.storage_path && isWavFile(v) && (eng || (project?.allow_download && song.status === 'approved' && song.approved_version === v.id)) && <button role="menuitem" onClick={async () => { setMenu(null); setMsg('Making the MP3…'); try { await downloadMp3(v.id); setMsg(''); pingDownload([v.id]); } catch (e) { setMsg(e.message); } }}>Download MP3 · 256 kbps</button>}
                   {eng && <button role="menuitem" onClick={() => { setMenu(null); setEditing(`${v.id}:name`); }}>Rename</button>}
                   {eng && <button role="menuitem" onClick={() => { setMenu(null); setEditing(`${v.id}:label`); }}>Change number ({v.label})</button>}
                   {canEdit && !isDemo(v) && v.id !== active?.id && <button role="menuitem" onClick={() => reorder([v.id, ...list.filter((x) => !isDemo(x) && x.id !== v.id).map((x) => x.id)])}>Make active (move to top)</button>}

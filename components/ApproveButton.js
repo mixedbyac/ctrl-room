@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { pingPush } from '@/lib/pushclient';
+import { warmMp3 } from '@/lib/mp3client';
 
 const CHECK = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
@@ -31,6 +32,7 @@ export default function ApproveButton({ songId, versionId, label, title, approve
     setBusy(false);
     if (error) return setErr(/not allowed/i.test(error.message) ? 'Only the artist’s team can approve. Sign in with the email your engineer has for you.' : error.message);
     pingPush({ kind: 'approve', songId });
+    warmMp3(songId);
     setDone(true); setAsk(null); onDone?.();
   };
   if (done) return <span className="apvbtn done" aria-label={`${label || 'This mix'} is approved`}>{CHECK}<span>Approved</span></span>;

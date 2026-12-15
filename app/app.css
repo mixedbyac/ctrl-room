@@ -2672,3 +2672,12 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .xferfrom .xfername .xferok { margin: 0; vertical-align: 0; }
 .xfertitle { margin: 18px 0 2px; font-size: clamp(24px, 4vw, 34px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; color: var(--ink); text-align: center; overflow-wrap: anywhere; }
 .xfersize { margin-top: 4px; }
+
+/* share link: WAV / MP3 choice under Download */
+.ldl { position: relative; }
+.ldlpick { flex-basis: 100%; display: flex; gap: 8px; animation: soupIn .25s cubic-bezier(.2,.8,.2,1) backwards; }
+.ldlpick button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.07); border: 1px solid var(--line); color: var(--ink); text-align: left; cursor: pointer; transition: background .15s, transform .15s; }
+.ldlpick button:hover { background: rgba(255,255,255,.12); }
+.ldlpick button:active { transform: scale(.97); }
+.ldlpick b { font-size: 14px; }
+.ldlpick small { font-size: 12px; color: var(--muted); }

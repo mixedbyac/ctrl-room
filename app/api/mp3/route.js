@@ -1,5 +1,6 @@
 import { admin, userFrom, isEngineer, canSee, json, fail, verifyDownload } from '@/lib/server';
 import { ensureMp3, isWav } from '@/lib/mp3';
+import { isPrivate } from '@/lib/hidden';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,6 +44,8 @@ export async function POST(req) {
   if (!v || !song) return fail('Couldn’t find that mix.', 404);
   if (!eng) {
     if (!(await canSee(user, song.project_id))) return fail('You can’t see this project.', 403);
+    const { data: proj } = await db.from('projects').select('settings').eq('id', song.project_id).maybeSingle();
+    if (isPrivate(proj, v)) return fail('This mix isn’t out yet.', 403);
     if (song.status !== 'approved' || song.approved_version !== v.id) return fail('The MP3 comes once this mix is approved.', 403);
     if (!b.warm) {
       const { data: p } = await db.from('projects').select('allow_download').eq('id', song.project_id).maybeSingle();

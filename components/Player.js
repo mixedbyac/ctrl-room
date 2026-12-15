@@ -1,4 +1,5 @@
 'use client';
+import { showFor } from '@/lib/hidden';
 import ArtistName from '@/components/ArtistName';
 import NoteComposer from '@/components/NoteComposer';
 import { SongProgress, SongDetails } from '@/components/SongInfo';
@@ -135,7 +136,7 @@ export function PlayerProvider({ eng, children }) {
       const { data } = await sb.from('versions').select('*').eq('song_id', id).order('created_at');
       vs = data || [];
     }
-    vs = orderVersions(vs);
+    vs = orderVersions(showFor(vs, p, eng));
     if (!vs.length) return;
     await signed(vs.map((v) => v.storage_path));
     const v = vs.find((x) => x.id === versionId) || currentMix(s, vs) || vs[vs.length - 1];
@@ -253,10 +254,11 @@ export function PlayerProvider({ eng, children }) {
       const sb = supabase();
       const [{ data: vs }, { data: s }] = await Promise.all([
         sb.from('versions').select('*').eq('song_id', songId).order('created_at'),
-        sb.from('songs').select('*').eq('id', songId).single(),
+        sb.from('songs').select('*, projects(*)').eq('id', songId).single(),
       ]);
       if (!vs?.length) return;
-      const list = orderVersions(vs);
+      const list = orderVersions(showFor(vs, s?.projects, eng));
+      if (!list.length) return;
       await signed(list.map((v) => v.storage_path));
       const now = curRef.current; if (!now || now.song.id !== songId) return;
       const next = { ...now, song: s ? { ...now.song, ...s } : now.song, versions: list };
@@ -293,8 +295,8 @@ export function PlayerProvider({ eng, children }) {
     const sb = supabase();
     const { data: s } = await sb.from('songs').select('*, projects(*)').eq('id', to).single();
     const { data: vs } = await sb.from('versions').select('*').eq('song_id', to).order('created_at');
-    if (!s || !vs?.length) { nextData.current = null; return; }
-    const list = orderVersions(vs);
+    const list = orderVersions(showFor(vs || [], s?.projects, eng));
+    if (!s || !list.length) { nextData.current = null; return; }
     await signed(list.map((v) => v.storage_path));
     const v = currentMix(s, list) || list[list.length - 1];
     const a = audioFor(v); if (a) { a.preload = 'auto'; try { a.load(); } catch {} }

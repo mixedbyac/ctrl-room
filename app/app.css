@@ -2681,3 +2681,12 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .ldlpick button:active { transform: scale(.97); }
 .ldlpick b { font-size: 14px; }
 .ldlpick small { font-size: 12px; color: var(--muted); }
+
+/* private versions: only the engineer can hear them until Make live */
+.vs-golive { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 9px; margin-left: auto; border-radius: 99px; border: 1px solid rgba(245,208,106,.35); background: rgba(245,208,106,.1); color: #f5d06a; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, transform .15s; flex: none; }
+.vs-golive b { height: 20px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 99px; background: #f5d06a; color: #111; font-size: 11.5px; font-weight: 700; }
+.vs-golive:hover { background: rgba(245,208,106,.18); }
+.vs-golive:active { transform: scale(.96); }
+.vs-item.priv .vs-name { opacity: .85; }
+@media (max-width: 560px) { .vs-golive span { display: none; } }
+.rtrail .rgolive { margin: 0 6px 0 0; }

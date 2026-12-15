@@ -1,4 +1,5 @@
 'use client';
+import { showFor } from '@/lib/hidden';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -39,13 +40,13 @@ export default function TrackView({ songId, versionId, project, queue, onBack, o
       sb.from('notes').select('*').eq('song_id', songId).order('created_at'),
     ]);
     if (!s) return;
-    const list = orderVersions(vs || []);
+    const list = orderVersions(showFor(vs || [], project, eng));
     setSong(s); setVersions(list); setNotes(ns || []);
     const ids = (ns || []).map((n) => n.id);
     if (ids.length) sb.from('note_reactions').select('note_id, emoji, who').in('note_id', ids).then(({ data, error }) => setReactions(error ? [] : data || []));
     else setReactions([]);
     pl.refresh?.(songId, list);
-  }, [songId]); // eslint-disable-line
+  }, [songId, eng, project?.settings]); // eslint-disable-line
   useEffect(() => { load(); }, [load]);
   useLive(load);
   useEffect(() => {

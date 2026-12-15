@@ -1,4 +1,5 @@
 'use client';
+import { setViewerEng } from '@/lib/hidden';
 import { useLive } from '@/lib/live';
 import { SITE_URL } from '@/lib/site';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -85,7 +86,7 @@ export default function AppShell({ children }) {
   }, [session, needMfa]);
   useEffect(() => {
     if (!session || needMfa !== false) { setEng(false); setProjects([]); return; }
-    supabase().rpc('is_engineer').then(({ data }) => setEng(!!data));
+    supabase().rpc('is_engineer').then(({ data }) => { setViewerEng(!!data); setEng(!!data); });
     reloadProjects();
   }, [session, needMfa, reloadProjects]);
   useLive(() => { if (session && !needMfa) reloadProjects(); }, { every: 45000 });

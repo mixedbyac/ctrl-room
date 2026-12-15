@@ -1,3 +1,4 @@
+import { showFor } from '@/lib/hidden';
 import { limit } from '@/lib/ratelimit';
 import { admin, json, fail } from '@/lib/server';
 import { creditLine } from '@/lib/credit';
@@ -31,7 +32,8 @@ export async function GET(req) {
   if (lockInv?.length) return fail('This music isn’t available right now.', 403);
 
   const ids = (songs || []).map((s) => s.id);
-  const { data: allV } = ids.length ? await db.from('versions').select('*').in('song_id', ids).order('created_at') : { data: [] };
+  const { data: rawV } = ids.length ? await db.from('versions').select('*').in('song_id', ids).order('created_at') : { data: [] };
+  const allV = showFor(rawV || [], project, false); // private versions (not live yet) never reach a share link
   // every song at once (was one after another)
   const built = await Promise.all((songs || []).map(async (s) => {
     const vs = (allV || []).filter((v) => v.song_id === s.id);

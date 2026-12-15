@@ -1,4 +1,5 @@
 'use client';
+import { showFor } from '@/lib/hidden';
 import { warmMp3 } from '@/lib/mp3client';
 import { useLive } from '@/lib/live';
 import { exportToLogic } from '@/lib/midimarkers';
@@ -64,7 +65,7 @@ export default function SongPage() {
       sb.from('notes').select('*').eq('song_id', id).order('created_at'),
       sb.from('updates').select('*').eq('song_id', id).order('created_at', { ascending: false }),
     ]);
-    const list = orderVersions(vs || []);
+    const list = orderVersions(showFor(vs || [], s.projects, eng));
     setSong(s); setVersions(list); setNotes(ns || []); setUpdates(us || []);
     const nids = (ns || []).map((n) => n.id);
     if (nids.length) sb.from('note_reactions').select('note_id, emoji, who').in('note_id', nids).then(({ data, error }) => setReactions(error ? [] : data || []));
@@ -76,7 +77,7 @@ export default function SongPage() {
       const asked = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('v') : null; // from a version stack link
       setVid((cur) => (cur && list.some((v) => v.id === cur) ? cur : asked && list.some((v) => v.id === asked) ? asked : top.id));
     }
-  }, [id]);
+  }, [id, eng]); // eslint-disable-line
   useEffect(() => { load(); }, [load]);
   useLive(load);
   // ?tab=notes (from Home, emails, the project list): open that tab and bring it into view

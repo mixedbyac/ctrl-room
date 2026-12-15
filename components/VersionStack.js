@@ -2,6 +2,8 @@
 import NotifyClient from '@/components/NotifyClient';
 import { pingDownload } from '@/lib/pushclient';
 import { downloadMp3, isWavFile } from '@/lib/mp3client';
+import { isPrivate } from '@/lib/hidden';
+import { makeLive, makePrivate } from '@/lib/hiddenclient';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase, api } from '@/lib/supabase';
@@ -110,6 +112,14 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
     if (v.storage_path) await sb.storage.from('mixes').remove([v.storage_path, `mp3/${v.id}.mp3`]).catch(() => {});
     setMsg(`Deleted ${v.label}.`); onChange?.();
   };
+  const setLive = async (v, live) => {
+    setMenu(null);
+    try {
+      if (live) { setMsg(`Making ${v.label} live…`); await makeLive(project.id, v.id); setMsg(`${v.label} is live. Clients can listen now.`); }
+      else { await makePrivate(project.id, v.id); setMsg(`${v.label} is private. Only you can play it.`); }
+      onChange?.();
+    } catch (e) { setMsg(e.message); }
+  };
   const download = async (v) => {
     setMenu(null);
     const ext = (v.file_name || v.storage_path || '').match(/\.[a-z0-9]{2,5}$/i)?.[0] || '';
@@ -147,7 +157,7 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
         const on = playing(v) || (selectedId === v.id && !(pl.current?.song?.id === song.id)), n = noteCounts[v.id] || 0;
         const name = v.note && !/^the starting point$/i.test(v.note) ? v.note : baseName(v.file_name) || `${song.title} ${v.label}`;
         return (
-          <div key={v.id} className={`vs-item ${on ? 'on' : ''} ${on && pl.playing ? 'live' : ''} ${isDemo(v) ? 'demo' : ''} ${dragId === v.id ? 'dragging' : ''}`} onClick={() => play(v)} role="button" tabIndex={0}
+          <div key={v.id} className={`vs-item ${eng && isPrivate(project, v) ? 'priv' : ''} ${on ? 'on' : ''} ${on && pl.playing ? 'live' : ''} ${isDemo(v) ? 'demo' : ''} ${dragId === v.id ? 'dragging' : ''}`} onClick={() => play(v)} role="button" tabIndex={0}
             draggable={canEdit && !isDemo(v)} onDragStart={(e) => { setDragId(v.id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', v.id); } catch {} }}
             onDragOver={(e) => { if (dragId && !isDemo(v)) { e.preventDefault(); e.stopPropagation(); } }} onDrop={(e) => { if (dragId) { e.preventDefault(); e.stopPropagation(); dropOn(v); } }} onDragEnd={() => setDragId(null)}
             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) play(v); }} aria-label={`Play ${v.label}`}>
@@ -157,6 +167,9 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
               {eng && editing === `${v.id}:name` ? <InlineText autoFocus value={name} onSave={(t) => save(v, { note: t || null }, 'Saved.')} onDone={() => setEditing(null)} width={14} label="Version name" className="vs-name" /> : <b className="vs-name">{name}</b>}
               <small>{[isDemo(v) ? 'Demo' : v.id === active?.id ? (song.active_version ? 'Active' : 'Latest') : '', song.approved_version === v.id ? 'Approved' : '', shortDate(v.created_at), v.duration ? mmss(v.duration) : ''].filter(Boolean).join(' · ')}<QualityBadge v={v} short /></small>
             </span>
+            {eng && isPrivate(project, v) && <button className="vs-golive" onClick={(e) => { e.stopPropagation(); setLive(v, true); }} title="Only you can hear this. Tap to let clients listen.">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
+              <span>Private</span><b>Make live</b></button>}
             <Link className={`vs-notes ${n ? '' : 'none'}`} href={`/s/${song.id}?v=${v.id}#notes`} onClick={(e) => { e.stopPropagation(); if (onOpen) { e.preventDefault(); onOpen(v); } }} title={n ? `${n} note${n > 1 ? 's' : ''}` : 'No notes yet'}><NoteIcon /><span>{n}</span></Link>
             <span className="vs-label" onClick={(e) => { if (editing === `${v.id}:label`) e.stopPropagation(); }}>{eng && editing === `${v.id}:label` ? <InlineText autoFocus value={v.label} onSave={(t) => rename(v, t)} onDone={() => setEditing(null)} width={3} label={`Rename ${v.label}`} className="vs-lab" /> : <span className="mono">{v.label}</span>}</span>
             <span className="vs-moreWrap" onClick={(e) => e.stopPropagation()}>
@@ -164,6 +177,9 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
               {menu === v.id && (
                 <div className="vs-menu" role="menu">
                   <button role="menuitem" onClick={() => { setMenu(null); play(v); }}>{on && pl.playing ? 'Pause' : 'Play'}</button>
+                  {eng && !isDemo(v) && project?.id && (isPrivate(project, v)
+                    ? <button role="menuitem" onClick={() => setLive(v, true)}>Make live (clients can listen)</button>
+                    : <button role="menuitem" onClick={() => setLive(v, false)}>Make private (only you)</button>)}
                   <Link role="menuitem" href={`/s/${song.id}?v=${v.id}`}>Open with notes</Link>
                   {v.storage_path && (eng || project?.allow_download) && <button role="menuitem" onClick={() => download(v)}>Download {v.label}</button>}
                   {v.storage_path && isWavFile(v) && (eng || (project?.allow_download && song.status === 'approved' && song.approved_version === v.id)) && <button role="menuitem" onClick={async () => { setMenu(null); setMsg('Making the MP3…'); try { await downloadMp3(v.id); setMsg(''); pingDownload([v.id]); } catch (e) { setMsg(e.message); } }}>Download MP3 · 256 kbps</button>}

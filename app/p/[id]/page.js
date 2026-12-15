@@ -1,4 +1,6 @@
 'use client';
+import { showFor, isPrivate } from '@/lib/hidden';
+import { makeLive } from '@/lib/hiddenclient';
 import { warmMp3 } from '@/lib/mp3client';
 import { useLive } from '@/lib/live';
 import { mergeDuplicateSongs } from '@/lib/mergesongs';
@@ -106,6 +108,7 @@ export default function ProjectPage() {
     let { data, error } = await selectWithVersions((V) => sb.from('projects').select(`*, songs(*, ${V}(${cols}))`).eq('id', id).single());
     if (error && /column/i.test(error.message)) ({ data, error } = await selectWithVersions((V) => sb.from('projects').select(`*, songs(*, ${V}(*))`).eq('id', id).single())); // older database
     if (data) data.songs = (data.songs || []).sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+    if (data && !eng) data.songs.forEach((x) => { x.versions = showFor(x.versions || [], data, false); }); // private versions: engineers only
     setP(data || null);
     if (data && eng && (await mergeDuplicateSongs([data]))) { load(); reloadProjects(); return; } // fold a files-only twin into the real song
     const ids = (data?.songs || []).map((x) => x.id);
@@ -348,6 +351,10 @@ export default function ProjectPage() {
                 {cols.map((c) => cell[c.k])}
                 {canEdit && <span className="rtools" />}{/* move and rename live in the ⋯ menu (or drag the row) */}
                 <span className="rtrail">
+                  {eng && (() => { const pv = vs.filter((v) => isPrivate(p, v)).at(-1); return pv ? (
+                    <button className="vs-golive rgolive" onClick={async () => { try { await makeLive(p.id, pv.id); load(); } catch (e) { alert(e.message); } }} title={`${pv.label} is private — only you can hear it. Tap to let clients listen.`}>
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
+                      <span>{pv.label}</span><b>Make live</b></button>) : null; })()}
                   {vs.length > 0 && (() => { const cur = currentMix(s, vs) || vs.at(-1); const n = noteCounts[cur?.id] || 0; return (
                     <button className={`rcomment ${n ? '' : 'none'}`} onClick={() => openTrack(s.id, cur?.id)} aria-label={`Comment on ${s.title}${n ? ` (${n} open on ${cur.label})` : ''}`} title={n ? `${n} open on ${cur.label}` : undefined}><CommentIcon />{n ? <span>{n}</span> : null}</button>); })()}
                   <SongMenu song={s} versions={vs} project={p} eng={eng} canEdit={canEdit} queue={queue} onChange={load}

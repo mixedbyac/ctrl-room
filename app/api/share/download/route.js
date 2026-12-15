@@ -1,3 +1,4 @@
+import { showFor } from '@/lib/hidden';
 import { limit } from '@/lib/ratelimit';
 import { admin, userFrom, canSee, isEngineer, json, fail } from '@/lib/server';
 import { recordDownload } from '@/lib/dlserver';
@@ -43,7 +44,8 @@ export async function POST(req) {
 
   const pick = b.songId ? (songs || []).filter((s) => s.id === b.songId) : songs || [];
   const ids = pick.map((s) => s.id);
-  const { data: allV } = ids.length ? await db.from('versions').select('*').in('song_id', ids).order('created_at') : { data: [] };
+  const { data: rawV } = ids.length ? await db.from('versions').select('*').in('song_id', ids).order('created_at') : { data: [] };
+  const allV = showFor(rawV || [], project, false); // private versions (not live yet) never reach a share link
   const files = [], seen = {};
   for (const s of pick) {
     const vs = (allV || []).filter((v) => v.song_id === s.id);

@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { api } from '@/lib/supabase';
 import { uploadWithProgress, fmtSpeed, fmtLeft } from '@/lib/upload';
+import { fmtBytes } from '@/lib/format';
 import { useApp } from '@/components/AppShell';
 
 const fmt = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
@@ -23,6 +24,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
   const [pct, setPct] = useState(0);
+  const [prog, setProg] = useState(null); // { i, n, name, sent, speed, left } while files go up
   const [msg, setMsg] = useState('');
   const [link, setLink] = useState('');
   const [copied, setCopied] = useState(false);
@@ -42,7 +44,8 @@ export default function SendOut({ projectId = null, title = '' }) {
       const f = files[i];
       const { error } = await uploadWithProgress({ path: slots[i].path, token: slots[i].token, file: f, signal: stop.current?.signal, onProgress: (e) => {
         setPct((done + e.sent) / total);
-        setBusy(`Uploading ${i + 1} of ${slots.length} · ${Math.round(((done + e.sent) / total) * 100)}%${e.speed ? ` · ${fmtSpeed(e.speed)}` : ''}${e.left ? ` · ${fmtLeft(e.left)}` : ''}`);
+        setProg({ i: i + 1, n: slots.length, name: (f.name || '').split('/').pop(), sent: done + e.sent, speed: e.speed, left: e.left });
+        setBusy('Uploading');
       } });
       if (error) throw error.canceled ? Object.assign(new Error('Canceled.'), { canceled: true }) : new Error(`${f.name}: ${error.message}`);
       done += f.size;
@@ -55,7 +58,7 @@ export default function SendOut({ projectId = null, title = '' }) {
     const emails = to.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean);
     const bad = emails.find((e) => !/^\S+@\S+\.\S+$/.test(e));
     if (bad) return setMsg(`“${bad}” doesn’t look like an email.`);
-    setMsg(''); setLink(''); setPct(0); setBusy('Getting ready…');
+    setMsg(''); setLink(''); setPct(0); setProg(null); setBusy('Getting ready…');
     stop.current = new AbortController();
     try {
       const meta = files.map((f) => ({ name: f.webkitRelativePath || f.name, size: f.size }));
@@ -128,8 +131,19 @@ export default function SendOut({ projectId = null, title = '' }) {
         <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
       </>}
       </fieldset>
-      {busy && pct > 0 && <div className="pbar"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>}
-      {busy && <p className="muted small soprog">{busy}</p>}
+      {busy && (() => {
+        const up = busy === 'Uploading' && prog; const p = up ? Math.min(1, pct) : 1;
+        return (
+          <div className={`soup ${up ? '' : 'wait'}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={up ? Math.round(p * 100) : undefined} aria-label="Upload progress">
+            <div className="souphead">
+              <span className="soupct">{up ? Math.floor(p * 100) : ''}{up && <small>%</small>}{!up && <span className="soupwait">{busy}</span>}</span>
+              {up && <span className="soupmeta">{[fmtSpeed(prog.speed), fmtLeft(prog.left)].filter(Boolean).join(' · ') || 'Starting…'}</span>}
+            </div>
+            <div className="soutrack"><i style={{ transform: `scaleX(${up ? Math.max(0.012, p) : 1})` }} /></div>
+            {up && <div className="soupfoot"><span className="soupname">{prog.name}</span><span>{prog.n > 1 ? `${prog.i} of ${prog.n} · ` : ''}{fmtBytes(prog.sent)} of {fmtBytes(total)}</span></div>}
+          </div>
+        );
+      })()}
       <div className="row-actions soacts">
         {locked ? <button className="btn primary" onClick={cancel}>New send</button>
           : <button className="btn primary" onClick={send} disabled={!!busy || !files.length}>{busy ? 'Sending…' : mode === 'anyone' ? (to.trim() ? 'Send' : 'Get a link') : 'Send to artist'}</button>}

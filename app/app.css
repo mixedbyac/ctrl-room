@@ -2647,3 +2647,22 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .sendout .sohead .seg3 button { height: 32px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; background: none; flex: 1 1 0; min-width: 0; }
 .sendout .sohead .seg3 button:hover { color: var(--ink); }
 .sendout .sohead .seg3 button[aria-checked="true"] { background: rgba(255,255,255,.14); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+
+/* send panel: upload progress card */
+.soup { margin: 14px 0 4px; padding: 16px 18px 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.025)); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); animation: soupIn .35s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes soupIn { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+.souphead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.soupct { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.soupct small { font-size: 16px; font-weight: 600; margin-left: 2px; color: var(--muted); letter-spacing: 0; }
+.soupwait { font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
+.soupmeta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.soutrack { position: relative; height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.35); }
+.soutrack i { position: absolute; inset: 0; transform-origin: left center; border-radius: inherit; background: linear-gradient(90deg, #f5d06a, #f0b93a 55%, #ffe39a); box-shadow: 0 0 16px rgba(245,200,80,.45); transition: transform .35s cubic-bezier(.2,.8,.2,1); will-change: transform; overflow: hidden; }
+.soutrack i::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0) 60%); border-radius: inherit; }
+.soutrack i::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: soupSheen 1.6s ease-in-out infinite; }
+@keyframes soupSheen { to { left: 110%; } }
+.soup.wait .soutrack i { background: linear-gradient(90deg, rgba(245,208,106,.35), #f5d06a, rgba(245,208,106,.35)); background-size: 200% 100%; animation: soupWait 1.2s linear infinite; }
+@keyframes soupWait { from { background-position: 200% 0; } to { background-position: 0 0; } }
+.soupfoot { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.soupname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .soutrack i::after, .soup.wait .soutrack i { animation: none; } }

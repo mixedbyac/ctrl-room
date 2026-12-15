@@ -2635,3 +2635,5 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .sentexp { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .sentacts { display: flex; gap: 6px; }
 @media (max-width: 700px) { .sentlist li { grid-template-columns: minmax(0, 1fr) auto; } .sentexp { display: none; } .sentacts { grid-column: 1 / -1; } }
+.sendout .somore { justify-self: start; color: var(--muted); }
+.sendout .somore:hover { color: var(--ink); }

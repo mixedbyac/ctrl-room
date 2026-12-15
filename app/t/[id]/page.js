@@ -41,7 +41,8 @@ export default function Transfer() {
         {gone && <>
           <h1 className="up">These files expired</h1>
           <p className="bdsub">{gone.title ? <><b>{gone.title}</b> · </> : null}{gone.files} file{gone.files > 1 ? 's' : ''} from <b>{gone.who}</b>, available until {new Date(gone.exp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}.</p>
-          <p className="xfernote">Ask {gone.who} to send them again.</p>
+          <p className="bdsub">Contact your engineer to get them sent again.</p>
+          {gone.contact && <div className="dzbtns"><a className="btn primary" href={`mailto:${gone.contact}?subject=${encodeURIComponent(`Can you resend ${gone.title || 'the files'}?`)}&body=${encodeURIComponent(`Hey ${gone.who}, the link for ${gone.title || 'the files'} expired. Could you send it again?`)}`}>Contact {gone.who}</a></div>}
         </>}
         {err && !t && <><h1 className="up">Link unavailable</h1><p className="bdsub">{err}</p></>}
         {t && <>

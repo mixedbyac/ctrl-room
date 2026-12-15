@@ -19,6 +19,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   const [to, setTo] = useState('');
   const [name, setName] = useState('');
   const [days, setDays] = useState(14);
+  const [more, setMore] = useState(false); // title, message and expiry stay tucked away unless you want them
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
   const [pct, setPct] = useState(0);
@@ -94,7 +95,7 @@ export default function SendOut({ projectId = null, title = '' }) {
           </div>
         )}
       </div>
-      <p className="muted small" style={{ margin: 0 }}>{mode === 'anyone' ? 'Up to 200 files. You get a link to copy, and anyone you add below gets an email. Pick how long the link lasts. You’ll hear when it’s downloaded.' : 'The artist’s team gets an email with a download button for each file (links last 14 days).'}</p>
+      <p className="muted small" style={{ margin: 0 }}>{mode === 'anyone' ? 'Get a link to copy, or email it. You’ll hear when it’s downloaded.' : 'The artist’s team gets an email with a download for each file.'}</p>
       {mode === 'team' && !projectId && (
         <div className="fld"><label htmlFor="so-p">Project</label>
           <select id="so-p" value={pid} onChange={(e) => setPid(e.target.value)}>
@@ -107,17 +108,20 @@ export default function SendOut({ projectId = null, title = '' }) {
       </button>
       {!busy && <button type="button" className="link small" style={{ justifySelf: 'start' }} onClick={() => folder.current?.click()}>Pick a folder instead</button>}
       {files.length > 0 && <ul className="sendoutlist">{files.map((f, i) => <li key={i}><span>{f.webkitRelativePath || f.name}</span><small>{fmt(f.size)}</small><button type="button" className="link small" onClick={() => setFiles((fs) => fs.filter((_, k) => k !== i))} disabled={!!busy}>Remove</button></li>)}</ul>}
-      {mode === 'anyone' && <>
-        <div className="fld"><label htmlFor="so-to">Email to <span className="opt">optional, separate with commas</span></label><input id="so-to" type="email" multiple value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@email.com" /></div>
-        <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder="Superman stems" /></div>
-        <div className="fld"><label>Link expires</label>
-          <div className="seg3 sodays" role="radiogroup" aria-label="Link expires after">
-            {[[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']].map(([d, l]) => (
-              <button key={d} type="button" role="radio" aria-checked={days === d} onClick={() => setDays(d)}>{l}</button>
-            ))}
-          </div></div>
+      {mode === 'anyone' && <div className="fld"><label htmlFor="so-to">Email to <span className="opt">optional</span></label><input id="so-to" type="email" multiple value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@email.com, another@email.com" /></div>}
+      <button type="button" className="link small somore" onClick={() => setMore(!more)} aria-expanded={more}>{more ? 'Fewer options' : `More options${mode === 'anyone' ? ` · expires in ${days === 7 ? '1 week' : days === 14 ? '2 weeks' : `${days} day${days > 1 ? 's' : ''}`}` : ''}`}</button>
+      {more && <>
+        {mode === 'anyone' && <>
+          <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder="Superman stems" /></div>
+          <div className="fld"><label>Link expires</label>
+            <div className="seg3 sodays" role="radiogroup" aria-label="Link expires after">
+              {[[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']].map(([d, l]) => (
+                <button key={d} type="button" role="radio" aria-checked={days === d} onClick={() => setDays(d)}>{l}</button>
+              ))}
+            </div></div>
+        </>}
+        <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
       </>}
-      <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
       {busy && pct > 0 && <div className="pbar"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>}
       {busy && <p className="muted small soprog">{busy}</p>}
       <div className="row-actions soacts">

@@ -2,6 +2,7 @@ import { shareInfo, requestInfo } from '@/lib/sharemeta';
 import { admin, getConfig } from '@/lib/server';
 import { SITE_URL } from '@/lib/site';
 import { artDataUri } from '@/lib/artsvg';
+import { transferInfo, sizeText } from '@/lib/transferinfo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,7 @@ export async function GET(req, { params }) {
   const CACHE = cacheFor(req);
   // brand cards: the app itself, the Portal, and a project's file-request link
   if (key === 'brand' || key === 'portal' || key.startsWith('req_')) return card(key, req);
+  if (key.startsWith('xfer_')) return xferCard(key.slice(5), req);
   const info = await shareInfo(key, { light: !0 }).catch(() => null);
   if (info?.coverPath && info.cover) {
     const tries = [];
@@ -141,6 +143,48 @@ async function card(key, req) {
             <div style={{ display: 'flex', fontSize: 24, fontWeight: 500, letterSpacing: 5, color: '#9a9aa2' }}>{kicker}</div>
           </div>
           <div style={{ display: 'flex', fontSize: big.length > 26 ? 64 : 80, fontWeight: 800, lineHeight: 0.98, letterSpacing: -2.5, textTransform: 'uppercase' }}>{big}</div>
+          <div style={{ display: 'flex', fontSize: 28, fontWeight: 500, color: '#9a9aa2' }}>{sub}</div>
+        </div>
+      </div>
+    ),
+    { width: 1200, height: 630, fonts: fontList, headers: { 'Cache-Control': CACHE } },
+  );
+}
+
+// a send-to-anyone link: the sender's photo, the send's title, and what's in it
+async function xferCard(id, req) {
+  const CACHE = cacheFor(req);
+  const { ImageResponse } = await import('next/og');
+  const origin = new URL(req.url).origin;
+  const info = await transferInfo(id).catch(() => null);
+  let photo = null;
+  if (info?.photo) {
+    const got = await grab(`${SITE_URL}/_next/image?url=${encodeURIComponent(info.photo)}&w=640&q=80`, 6000, { Accept: 'image/jpeg' }).catch(() => grab(info.photo, 6000).catch(() => null));
+    if (got) photo = `data:${got.type};base64,${Buffer.from(got.buf).toString('base64')}`;
+  }
+  const fontList = (await Promise.all([[800, 'Geist'], [500, 'Geist']].map(async ([w, name]) => ({ name, weight: w, style: 'normal', data: await geist(w) })).map((p) => p.catch(() => null)))).filter(Boolean);
+  const who = String(info?.who || 'Your engineer');
+  const title = String(info?.title || 'Files for you');
+  const n = info?.files || 0;
+  const until = info?.exp ? new Date(info.exp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }) : '';
+  const sub = info?.expired ? 'These files have expired' : `${n} file${n === 1 ? '' : 's'} · ${sizeText(info?.bytes || 0)}${until ? ` · until ${until}` : ''}`;
+  const big = title.length > 34 ? 60 : title.length > 22 ? 72 : 88;
+  return new ImageResponse(
+    (
+      <div style={{ width: 1200, height: 630, display: 'flex', alignItems: 'center', padding: '0 90px', gap: 70, background: '#0B0B0C', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', position: 'relative' }}>
+        <div style={{ position: 'absolute', left: -160, top: -120, width: 760, height: 760, display: 'flex', borderRadius: 760, backgroundImage: 'radial-gradient(circle, rgba(245,200,80,0.28) 0%, rgba(245,200,80,0.08) 45%, rgba(11,11,12,0) 70%)' }} />
+        <div style={{ position: 'absolute', right: -200, bottom: -260, width: 700, height: 700, display: 'flex', borderRadius: 700, backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.07) 0%, rgba(11,11,12,0) 70%)' }} />
+        <div style={{ width: 340, height: 340, borderRadius: 340, display: 'flex', flexShrink: 0, padding: 8, backgroundImage: 'linear-gradient(135deg, #ffe39a, #f0b93a 50%, #8a6420)', boxShadow: '0 30px 80px rgba(0,0,0,0.6)' }}>
+          <div style={{ width: 324, height: 324, borderRadius: 324, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1b1b1e', border: '6px solid #0B0B0C' }}>
+            {photo ? <img src={photo} width={312} height={312} style={{ objectFit: 'cover' }} /> : <div style={{ display: 'flex', fontSize: 150, fontWeight: 800 }}>{who.slice(0, 1).toUpperCase()}</div>}
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <img src={`${origin}/logo.png`} width={44} height={44} />
+            <div style={{ display: 'flex', fontSize: 22, fontWeight: 500, letterSpacing: 5, color: '#f5d06a', textTransform: 'uppercase' }}>{`Files from ${who}`}</div>
+          </div>
+          <div style={{ display: 'flex', fontSize: big, fontWeight: 800, lineHeight: 0.98, letterSpacing: -2.5, textTransform: 'uppercase' }}>{title}</div>
           <div style={{ display: 'flex', fontSize: 28, fontWeight: 500, color: '#9a9aa2' }}>{sub}</div>
         </div>
       </div>

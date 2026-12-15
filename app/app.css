@@ -2670,3 +2670,5 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .xferfrom .xfername { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .xferfrom .xfername b { font-size: 16px; }
 .xferfrom .xfername .xferok { margin: 0; vertical-align: 0; }
+.xfertitle { margin: 18px 0 2px; font-size: clamp(24px, 4vw, 34px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; color: var(--ink); text-align: center; overflow-wrap: anywhere; }
+.xfersize { margin-top: 4px; }

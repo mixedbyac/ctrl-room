@@ -51,7 +51,8 @@ export default function Transfer() {
             {t.sender?.photo ? <img src={t.sender.photo} alt="" /> : <span className="xferav" aria-hidden="true">{String(t.who || '?').slice(0, 1).toUpperCase()}</span>}
             <span className="xfername"><b>{t.who}</b>{t.sender?.verified && <svg className="xferok" viewBox="0 0 24 24" aria-label="Verified"><path d="M12 2l2.4 2.1 3.2-.4.9 3.1 2.8 1.6-1.1 3 1.1 3-2.8 1.6-.9 3.1-3.2-.4L12 22l-2.4-2.1-3.2.4-.9-3.1L2.7 15.6l1.1-3-1.1-3 2.8-1.6.9-3.1 3.2.4z" fill="currentColor" /><path d="M8 12.5l2.6 2.5L16 9.5" fill="none" stroke="#0f0f10" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
           </div>
-          <p className="bdsub">{t.title ? <><b>{t.title}</b> · </> : null}{fmt(total)}</p>
+          {t.title && <p className="xfertitle">{t.title}</p>}
+          <p className="bdsub xfersize">{t.files.length} file{t.files.length === 1 ? '' : 's'} · {fmt(total)}</p>
           {t.message && <p className="xfernote">{t.message}</p>}
           <ul className="bdlist">{t.files.map((f, i) => (
             <li key={i}><em className="xferext">{ext(f.name)}</em><span>{f.name}</span><small>{fmt(f.size)}</small>

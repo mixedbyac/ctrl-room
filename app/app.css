@@ -2611,3 +2611,6 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .sendout .share-link code { flex: 1 1 220px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sendout .seg3 button { height: 34px; }
 .sendout .soprog { margin: 0; font-variant-numeric: tabular-nums; }
+
+.sendout .sodays { flex-wrap: wrap; }
+.sendout .sodays button { min-width: 0; }

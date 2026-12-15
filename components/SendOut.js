@@ -18,6 +18,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   const [files, setFiles] = useState([]);
   const [to, setTo] = useState('');
   const [name, setName] = useState('');
+  const [days, setDays] = useState(30);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
   const [pct, setPct] = useState(0);
@@ -57,10 +58,11 @@ export default function SendOut({ projectId = null, title = '' }) {
         const { id, slots } = await api('/api/transfer', { step: 'start', files: meta });
         await upload(slots);
         setBusy(emails.length ? 'Emailing…' : 'Making your link…');
-        const r = await api('/api/transfer', { step: 'done', id, to: emails, title: name, message, files: slots.map((s, i) => ({ path: s.path, name: meta[i].name, size: meta[i].size })) });
+        const r = await api('/api/transfer', { step: 'done', id, to: emails, title: name, message, days, files: slots.map((s, i) => ({ path: s.path, name: meta[i].name, size: meta[i].size })) });
         setLink(r.url);
         try { await navigator.clipboard.writeText(r.url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {}
-        setMsg(emails.length ? (r.sent ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}, and the link is copied.` : `The link is ready (copied), but the email didn’t go out${r.reason ? `: ${r.reason}` : ''}.`) : 'Link copied. Paste it anywhere.');
+        const until = new Date(r.exp).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        setMsg(`${emails.length ? (r.sent ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}, and the link is copied.` : `The link is ready (copied), but the email didn’t go out${r.reason ? `: ${r.reason}` : ''}.`) : 'Link copied. Paste it anywhere.'} It works until ${until}.`);
       } else {
         const { slots } = await api('/api/sendout', { step: 'start', projectId: pid, files: meta });
         await upload(slots);
@@ -75,7 +77,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   // stops an upload in the middle; with nothing uploading, clears the form
   const cancel = () => {
     if (busy && stop.current) { stop.current.abort(); return; }
-    setFiles([]); setTo(''); setName(''); setMessage(''); setMsg(''); setLink('');
+    setFiles([]); setTo(''); setName(''); setMessage(''); setMsg(''); setLink(''); setDays(30);
   };
 
   return (
@@ -91,7 +93,7 @@ export default function SendOut({ projectId = null, title = '' }) {
           </div>
         )}
       </div>
-      <p className="muted small" style={{ margin: 0 }}>{mode === 'anyone' ? 'Up to 200 files. You get a link to copy (good for 30 days), and anyone you add below gets an email. You’ll hear when it’s downloaded.' : 'The artist’s team gets an email with a download button for each file (links last 14 days).'}</p>
+      <p className="muted small" style={{ margin: 0 }}>{mode === 'anyone' ? 'Up to 200 files. You get a link to copy, and anyone you add below gets an email. Pick how long the link lasts. You’ll hear when it’s downloaded.' : 'The artist’s team gets an email with a download button for each file (links last 14 days).'}</p>
       {mode === 'team' && !projectId && (
         <div className="fld"><label htmlFor="so-p">Project</label>
           <select id="so-p" value={pid} onChange={(e) => setPid(e.target.value)}>
@@ -107,6 +109,12 @@ export default function SendOut({ projectId = null, title = '' }) {
       {mode === 'anyone' && <>
         <div className="fld"><label htmlFor="so-to">Email to <span className="opt">optional, separate with commas</span></label><input id="so-to" type="email" multiple value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@email.com" /></div>
         <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder="Superman stems" /></div>
+        <div className="fld"><label>Link expires</label>
+          <div className="seg3 sodays" role="radiogroup" aria-label="Link expires after">
+            {[[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']].map(([d, l]) => (
+              <button key={d} type="button" role="radio" aria-checked={days === d} onClick={() => setDays(d)}>{l}</button>
+            ))}
+          </div></div>
       </>}
       <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
       {busy && pct > 0 && <div className="pbar"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>}

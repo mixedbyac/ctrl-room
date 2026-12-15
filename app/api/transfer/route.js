@@ -10,7 +10,8 @@ export const maxDuration = 60;
 // Engineer:  { step: 'start', files: [{ name, size }] } → { id, slots }
 //            { step: 'done', id, files: [{ path, name, size }], to: [emails], title?, message? } → { url, sent }
 // Anyone:    GET ?id=… → the files with download links;  { step: 'got', id } → counts a download (tells you the first time)
-const DAYS = 30;
+const DAYS = 30; // default; the sender can pick 1, 3, 7, 14, 30 or 90 days
+const CHOICES = [1, 3, 7, 14, 30, 90];
 const safe = (s) => String(s || 'file').replace(/[^\w.\- ()]+/g, '_').slice(0, 140);
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const read = async (id) => { if (!/^[a-z0-9]{6,20}$/.test(String(id || ''))) return null; try { return JSON.parse((await getConfig(`transfer:${id}`)) || 'null'); } catch { return null; } };
@@ -46,11 +47,12 @@ export async function POST(req) {
     if (!files.length) return fail('The files didn’t finish uploading. Try again.');
     const to = [...new Set((Array.isArray(b.to) ? b.to : []).map((e) => String(e).trim().toLowerCase()).filter((e) => /^\S+@\S+\.\S+$/.test(e)))].slice(0, 20);
     const who = user.user_metadata?.display_name || user.user_metadata?.name || 'Your engineer';
-    const t = { files, to, who, from: user.email, title: String(b.title || '').slice(0, 120), message: String(b.message || '').slice(0, 2000), at: new Date().toISOString(), exp: new Date(Date.now() + DAYS * 864e5).toISOString(), downloads: 0 };
+    const days = CHOICES.includes(Number(b.days)) ? Number(b.days) : DAYS;
+    const t = { files, to, who, from: user.email, title: String(b.title || '').slice(0, 120), message: String(b.message || '').slice(0, 2000), at: new Date().toISOString(), exp: new Date(Date.now() + days * 864e5).toISOString(), downloads: 0 };
     await setConfig(`transfer:${b.id}`, JSON.stringify(t));
     const url = `${SITE_URL}/t/${b.id}`;
-    const r = to.length ? await emailTransfer({ to, who, from: user.email, title: t.title, message: t.message, files, url, days: DAYS }) : { sent: 0 };
-    return json({ url, sent: r.sent, reason: r.reason || '' });
+    const r = to.length ? await emailTransfer({ to, who, from: user.email, title: t.title, message: t.message, files, url, days }) : { sent: 0 };
+    return json({ url, sent: r.sent, reason: r.reason || '', exp: t.exp });
   }
   return fail('Unknown step.');
 }

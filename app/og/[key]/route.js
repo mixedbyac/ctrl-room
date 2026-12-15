@@ -168,24 +168,25 @@ async function xferCard(id, req) {
   const n = info?.files || 0;
   const until = info?.exp ? new Date(info.exp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }) : '';
   const sub = info?.expired ? 'These files have expired' : `${n} file${n === 1 ? '' : 's'} · ${sizeText(info?.bytes || 0)}${until ? ` · until ${until}` : ''}`;
-  const big = title.length > 34 ? 60 : title.length > 22 ? 72 : 88;
+  const big = title.length > 34 ? 76 : title.length > 22 ? 96 : 120;
   return new ImageResponse(
     (
-      <div style={{ width: 1200, height: 630, display: 'flex', alignItems: 'center', padding: '0 90px', gap: 70, background: '#0B0B0C', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', position: 'relative' }}>
-        <div style={{ position: 'absolute', left: -160, top: -120, width: 760, height: 760, display: 'flex', borderRadius: 760, backgroundImage: 'radial-gradient(circle, rgba(245,200,80,0.28) 0%, rgba(245,200,80,0.08) 45%, rgba(11,11,12,0) 70%)' }} />
-        <div style={{ position: 'absolute', right: -200, bottom: -260, width: 700, height: 700, display: 'flex', borderRadius: 700, backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.07) 0%, rgba(11,11,12,0) 70%)' }} />
-        <div style={{ width: 340, height: 340, borderRadius: 340, display: 'flex', flexShrink: 0, padding: 8, backgroundImage: 'linear-gradient(135deg, #ffe39a, #f0b93a 50%, #8a6420)', boxShadow: '0 30px 80px rgba(0,0,0,0.6)' }}>
-          <div style={{ width: 324, height: 324, borderRadius: 324, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1b1b1e', border: '6px solid #0B0B0C' }}>
-            {photo ? <img src={photo} width={312} height={312} style={{ objectFit: 'cover' }} /> : <div style={{ display: 'flex', fontSize: 150, fontWeight: 800 }}>{who.slice(0, 1).toUpperCase()}</div>}
-          </div>
+      <div style={{ width: 1200, height: 630, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 80, background: '#0B0B0C', color: '#fff', fontFamily: fontList.length ? 'Geist' : 'sans-serif', position: 'relative' }}>
+        <div style={{ position: 'absolute', left: -220, top: -260, width: 900, height: 900, display: 'flex', borderRadius: 900, backgroundImage: 'radial-gradient(circle, rgba(245,200,80,0.24) 0%, rgba(245,200,80,0.07) 45%, rgba(11,11,12,0) 70%)' }} />
+        <div style={{ position: 'absolute', right: -240, bottom: -300, width: 800, height: 800, display: 'flex', borderRadius: 800, backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.07) 0%, rgba(11,11,12,0) 70%)' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <img src={`${origin}/logo.png`} width={44} height={44} />
+          <div style={{ display: 'flex', fontSize: 22, fontWeight: 500, letterSpacing: 5, color: '#f5d06a' }}>FILES FOR YOU</div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <img src={`${origin}/logo.png`} width={44} height={44} />
-            <div style={{ display: 'flex', fontSize: 22, fontWeight: 500, letterSpacing: 5, color: '#f5d06a', textTransform: 'uppercase' }}>{`Files from ${who}`}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
+          <div style={{ display: 'flex', fontSize: big, fontWeight: 800, lineHeight: 0.95, letterSpacing: -3, textTransform: 'uppercase' }}>{title}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div style={{ width: 56, height: 56, borderRadius: 56, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#2a2a2e', border: '2px solid rgba(255,255,255,0.18)' }}>
+              {photo ? <img src={photo} width={56} height={56} style={{ objectFit: 'cover' }} /> : <div style={{ display: 'flex', fontSize: 26, fontWeight: 800 }}>{who.slice(0, 1).toUpperCase()}</div>}
+            </div>
+            <div style={{ display: 'flex', fontSize: 28, fontWeight: 800 }}>{who}</div>
+            <div style={{ display: 'flex', fontSize: 28, fontWeight: 500, color: '#9a9aa2' }}>{`· ${sub}`}</div>
           </div>
-          <div style={{ display: 'flex', fontSize: big, fontWeight: 800, lineHeight: 0.98, letterSpacing: -2.5, textTransform: 'uppercase' }}>{title}</div>
-          <div style={{ display: 'flex', fontSize: 28, fontWeight: 500, color: '#9a9aa2' }}>{sub}</div>
         </div>
       </div>
     ),

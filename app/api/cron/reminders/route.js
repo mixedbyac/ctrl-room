@@ -1,6 +1,6 @@
 import { admin, json, fail, getConfig, setConfig } from '@/lib/server';
 import { SITE_URL } from '@/lib/site';
-import { accountEmails, signupNudge, sendEmail } from '@/lib/invite';
+import { accountEmails, signupNudge, sendEmail, alertEngineers } from '@/lib/invite';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -59,5 +59,23 @@ export async function GET(req) {
     await new Promise((res) => setTimeout(res, 550));
   }
   await setConfig('signup_reminders', JSON.stringify(done));
+  // sent-file links: a heads-up the day before one runs out unopened, and a notice once it has expired
+  try {
+    const { data: ts } = await db.from('app_config').select('key, value').like('key', 'transfer:%').limit(500);
+    for (const r of ts || []) {
+      let t; try { t = JSON.parse(r.value); } catch { continue; }
+      const id = r.key.slice(9), left = new Date(t.exp).getTime() - now, name = t.title || (t.files.length === 1 ? t.files[0].name : `${t.files.length} files`);
+      const to = t.to?.length ? t.to.join(', ') : 'your link';
+      if (left <= 0 && !t.toldExpired) {
+        t.toldExpired = true;
+        await alertEngineers(db, { kind: 'sent', subject: `Expired: ${name}`, text: `The files you sent to ${to} have expired${t.downloads ? ` (downloaded ${t.downloads}×)` : ' and were never downloaded'}. Send them again if they still need them.`, link: '/portal/inbox?view=sent', linkLabel: 'See sent files' }).catch(() => {});
+        await setConfig(r.key, JSON.stringify(t)); out.expired = (out.expired || 0) + 1;
+      } else if (left > 0 && left < 864e5 && !t.downloads && !t.toldSoon) {
+        t.toldSoon = true;
+        await alertEngineers(db, { kind: 'sent', subject: `Expires tomorrow: ${name}`, text: `${to === 'your link' ? 'Nobody has' : `${to} hasn’t`} downloaded what you sent yet, and the link runs out tomorrow.`, link: '/portal/inbox?view=sent', linkLabel: 'See sent files' }).catch(() => {});
+        await setConfig(r.key, JSON.stringify(t));
+      }
+    }
+  } catch {}
   return json({ ok: true, ...out });
 }

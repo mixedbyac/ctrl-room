@@ -72,7 +72,7 @@ export async function GET(req) {
   const id = new URL(req.url).searchParams.get('id');
   const t = await read(id);
   if (!t) return fail('This link isn’t valid.', 404);
-  if (new Date(t.exp) < new Date()) return fail('This link has expired. Ask for the files again.', 410);
+  if (new Date(t.exp) < new Date()) return json({ expired: true, who: t.who, title: t.title, files: t.files.length, exp: t.exp, error: 'These files have expired.' }, { status: 410 });
   const db = admin();
   const files = [];
   for (const f of t.files) {

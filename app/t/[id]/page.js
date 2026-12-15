@@ -12,10 +12,11 @@ export default function Transfer() {
   const { id } = useParams();
   const [t, setT] = useState(null);
   const [err, setErr] = useState('');
+  const [gone, setGone] = useState(null); // expired: who sent it, what, when it ran out
   const [busy, setBusy] = useState('');
   const [got, setGot] = useState(false);
   useEffect(() => {
-    fetch(`/api/transfer?id=${encodeURIComponent(id)}`).then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error))))).then(setT, (e) => setErr(e.message));
+    fetch(`/api/transfer?id=${encodeURIComponent(id)}`).then((r) => r.json().then((j) => { if (j.expired) { setGone(j); return null; } return r.ok ? j : Promise.reject(new Error(j.error)); })).then((j) => j && setT(j), (e) => setErr(e.message));
   }, [id]);
   const counted = () => { if (got) return; setGot(true); fetch('/api/transfer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step: 'got', id }) }).catch(() => {}); };
   const one = (f) => { counted(); const a = document.createElement('a'); a.href = f.url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); };
@@ -36,7 +37,12 @@ export default function Transfer() {
     <main className="bigdrop xfer">
       <div className="bdbox has">
         <div className="bdicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v12M7 11l5 5 5-5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg></div>
-        {!t && !err && <p className="bdsub">Loading…</p>}
+        {!t && !err && !gone && <p className="bdsub">Loading…</p>}
+        {gone && <>
+          <h1 className="up">These files expired</h1>
+          <p className="bdsub">{gone.title ? <><b>{gone.title}</b> · </> : null}{gone.files} file{gone.files > 1 ? 's' : ''} from <b>{gone.who}</b>, available until {new Date(gone.exp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}.</p>
+          <p className="xfernote">Ask {gone.who} to send them again.</p>
+        </>}
         {err && !t && <><h1 className="up">Link unavailable</h1><p className="bdsub">{err}</p></>}
         {t && <>
           <h1 className="up">{t.files.length === 1 ? 'A file for you' : `${t.files.length} files for you`}</h1>

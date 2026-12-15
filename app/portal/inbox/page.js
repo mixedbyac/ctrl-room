@@ -17,7 +17,7 @@ export default function Inbox() {
   const [tool, setTool] = useState(null);
   const [rows, setRows] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [view, setView] = useState('inbox');
+  const [view, setView] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'sent' ? 'sent' : 'inbox'));
   const [sentCount, setSentCount] = useState(null);
   const [msg, setMsg] = useState('');
   const [dl, setDl] = useState({}); // uploadId -> 'label'

@@ -130,10 +130,8 @@ export default function Inbox() {
             <button className={`btn small copybtn ${copied ? 'done' : ''}`} onClick={async () => { try { await navigator.clipboard.writeText(portalLink); setCopied(true); setTimeout(() => setCopied(false), 2200); } catch {} }}>{copied ? '✓ Copied' : 'Copy Portal link'}</button>
             <Link className="btn small" href="/dropbox">Dropbox settings</Link></div>
           <div className="ptools" role="tablist" aria-label="Portal tools">
-            <button role="tab" aria-selected={tool === 'link'} onClick={() => setTool(tool === 'link' ? null : 'link')}>⇪ Link for one project</button>
             <button role="tab" aria-selected={tool === 'send'} onClick={() => setTool(tool === 'send' ? null : 'send')}>➚ Send files</button>
           </div>
-          {tool === 'link' && <ProjectLink />}
           {tool === 'send' && <SendOut />}
         </div>
         <div className="inbox">

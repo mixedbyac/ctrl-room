@@ -116,11 +116,11 @@ export default function SendOut({ projectId = null, title = '' }) {
       </button>
       {!busy && <button type="button" className="link small" style={{ justifySelf: 'start' }} onClick={() => folder.current?.click()}>Pick a folder instead</button>}
       {files.length > 0 && <ul className="sendoutlist">{files.map((f, i) => <li key={i}><span>{f.webkitRelativePath || f.name}</span><small>{fmt(f.size)}</small><button type="button" className="link small" onClick={() => setFiles((fs) => fs.filter((_, k) => k !== i))} disabled={!!busy}>Remove</button></li>)}</ul>}
+      {mode === 'anyone' && <div className="fld"><label htmlFor="so-n">Title</label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder={autoTitle ? `${autoTitle} (from the file name)` : 'Name this send, e.g. Superman stems'} /></div>}
       {mode === 'anyone' && <div className="fld"><label htmlFor="so-to">Email to <span className="opt">optional</span></label><input id="so-to" type="email" multiple value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@email.com, another@email.com" /></div>}
       <button type="button" className="link small somore" onClick={() => setMore(!more)} aria-expanded={more}>{more ? 'Fewer options' : `More options${mode === 'anyone' ? ` · expires in ${days === 7 ? '1 week' : days === 14 ? '2 weeks' : `${days} day${days > 1 ? 's' : ''}`}` : ''}`}</button>
       {more && <>
         {mode === 'anyone' && <>
-          <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder={autoTitle || 'Superman stems'} /></div>
           <div className="fld"><label>Link expires</label>
             <div className="seg3 sodays" role="radiogroup" aria-label="Link expires after">
               {[[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']].map(([d, l]) => (

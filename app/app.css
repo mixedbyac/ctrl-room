@@ -2614,3 +2614,24 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 
 .sendout .sodays { flex-wrap: wrap; }
 .sendout .sodays button { min-width: 0; }
+
+.xferfrom { display: flex; align-items: center; gap: 10px; text-align: left; }
+.xferfrom img, .xferav { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.xferav { display: grid; place-items: center; background: rgba(255,255,255,.1); font-weight: 800; }
+.xferfrom span { display: grid; gap: 1px; }
+.xferfrom b { display: inline-flex; align-items: center; gap: 5px; }
+.xferfrom small { color: var(--muted); font-size: 12.5px; }
+.xferok { width: 16px; height: 16px; color: #fff; vertical-align: -2px; margin-left: 4px; }
+
+/* Portal › Sent */
+.sentlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sentlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01)); }
+.sentlist li.gone { opacity: .55; }
+.sentmain { display: grid; gap: 2px; min-width: 0; }
+.sentmain b, .sentmain small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sentmain small { color: var(--muted); }
+.sentstate { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--muted); white-space: nowrap; }
+.sentstate.got { background: rgba(114,211,156,.15); color: #72d39c; }
+.sentexp { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.sentacts { display: flex; gap: 6px; }
+@media (max-width: 700px) { .sentlist li { grid-template-columns: minmax(0, 1fr) auto; } .sentexp { display: none; } .sentacts { grid-column: 1 / -1; } }

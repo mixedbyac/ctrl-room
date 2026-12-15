@@ -10,6 +10,7 @@ import SendOut from '@/components/SendOut';
 import { fmtBytes, ago, todayISO } from '@/lib/format';
 import { macCanDownload, macDownload, isMacApp } from '@/lib/native';
 import { zipFromUrls } from '@/lib/streamzip';
+import SentList from '@/components/SentList';
 
 export default function Inbox() {
   const { eng, session } = useApp();
@@ -17,6 +18,7 @@ export default function Inbox() {
   const [rows, setRows] = useState(null);
   const [copied, setCopied] = useState(false);
   const [view, setView] = useState('inbox');
+  const [sentCount, setSentCount] = useState(null);
   const [msg, setMsg] = useState('');
   const [dl, setDl] = useState({}); // uploadId -> 'label'
   const [tickets, setTickets] = useState({}); // older Mac app: download links made ahead, so a click opens the browser right away
@@ -137,10 +139,12 @@ export default function Inbox() {
         <div className="inbox">
           <div className="itabs" role="tablist">
             <button role="tab" aria-selected={view === 'inbox'} onClick={() => setView('inbox')}>Inbox<span>{(rows || []).length - archivedCount}</span></button>
+            <button role="tab" aria-selected={view === 'sent'} onClick={() => setView('sent')}>Sent{sentCount != null && <span>{sentCount}</span>}</button>
             <button role="tab" aria-selected={view === 'archived'} onClick={() => setView('archived')}>Archived<span>{archivedCount}</span></button>
           </div>
+          {view === 'sent' && <SentList onCount={setSentCount} />}
           {msg && <p className="toast-inline">{msg}</p>}
-          {rows === null ? <p className="muted">Loading…</p> : shown.length ? shown.map((u) => (
+          {view === 'sent' ? null : rows === null ? <p className="muted">Loading…</p> : shown.length ? shown.map((u) => (
             <article key={u.id} className="ucard">
               <Cover seed={u.projects?.seed} path={u.projects?.cover_path} size={120} />
               <div style={{ minWidth: 0 }}>

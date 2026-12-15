@@ -1,6 +1,7 @@
 import { admin, engineerFrom, json, fail, getConfig, setConfig } from '@/lib/server';
 import { emailTransfer, alertEngineers } from '@/lib/invite';
 import { SITE_URL } from '@/lib/site';
+import { creditLine } from '@/lib/credit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,7 @@ export const maxDuration = 60;
 // Engineer:  { step: 'start', files: [{ name, size }] } → { id, slots }
 //            { step: 'done', id, files: [{ path, name, size }], to: [emails], title?, message? } → { url, sent }
 // Anyone:    GET ?id=… → the files with download links;  { step: 'got', id } → counts a download (tells you the first time)
-const DAYS = 30; // default; the sender can pick 1, 3, 7, 14, 30 or 90 days
+const DAYS = 14; // default (two weeks); the sender can pick 1, 3, 7, 14, 30 or 90 days
 const CHOICES = [1, 3, 7, 14, 30, 90];
 const safe = (s) => String(s || 'file').replace(/[^\w.\- ()]+/g, '_').slice(0, 140);
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
@@ -29,6 +30,16 @@ export async function POST(req) {
   }
   const { user, why } = await engineerFrom(req);
   if (!user) return fail(why, 403);
+  if (b.step === 'list') { // your sent files, newest first
+    const { data } = await db.from('app_config').select('key, value').like('key', 'transfer:%').limit(500);
+    const out = (data || []).map((r) => { try { const t = JSON.parse(r.value); const id = r.key.slice(9); return { id, url: `${SITE_URL}/t/${id}`, title: t.title, to: t.to || [], files: t.files.length, bytes: t.files.reduce((n, f) => n + (f.size || 0), 0), names: t.files.slice(0, 3).map((f) => f.name), downloads: t.downloads || 0, at: t.at, exp: t.exp }; } catch { return null; } }).filter(Boolean);
+    return json({ sent: out.sort((a, b) => b.at.localeCompare(a.at)) });
+  }
+  if (b.step === 'end') { // stop a link early
+    const t = await read(b.id); if (!t) return fail('Unknown send.', 404);
+    t.exp = new Date().toISOString(); await setConfig(`transfer:${b.id}`, JSON.stringify(t));
+    return json({ ok: true });
+  }
   const list = (Array.isArray(b.files) ? b.files : []).slice(0, 200);
   if (!list.length) return fail('Add at least one file.');
   if (b.step === 'start') {
@@ -68,5 +79,12 @@ export async function GET(req) {
     const { data } = await db.storage.from('mixes').createSignedUrl(f.path, 86400, { download: f.name });
     files.push({ name: f.name, size: f.size, url: data?.signedUrl || null });
   }
-  return json({ who: t.who, title: t.title, message: t.message, at: t.at, exp: t.exp, files });
+  // who sent it: the engineer's name and picture from their profile
+  let sender = { name: t.who, photo: null, verified: false, credit: '' };
+  try {
+    const { data: eps } = await db.from('engineer_profiles').select('*');
+    const e = (eps || []).find((x) => String(x.email || '').toLowerCase() === String(t.from || '').toLowerCase()) || (eps || []).find((x) => x.is_main);
+    if (e) sender = { name: e.display_name || e.full_name || t.who, photo: e.photo_url || null, verified: !!e.verified, credit: creditLine(e) };
+  } catch {}
+  return json({ who: sender.name, sender, title: t.title, message: t.message, at: t.at, exp: t.exp, files });
 }

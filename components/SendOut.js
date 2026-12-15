@@ -18,7 +18,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   const [files, setFiles] = useState([]);
   const [to, setTo] = useState('');
   const [name, setName] = useState('');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(14);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
   const [pct, setPct] = useState(0);
@@ -60,6 +60,7 @@ export default function SendOut({ projectId = null, title = '' }) {
         setBusy(emails.length ? 'Emailing…' : 'Making your link…');
         const r = await api('/api/transfer', { step: 'done', id, to: emails, title: name, message, days, files: slots.map((s, i) => ({ path: s.path, name: meta[i].name, size: meta[i].size })) });
         setLink(r.url);
+        try { window.dispatchEvent(new Event('ctrl-room:sent')); } catch {}
         try { await navigator.clipboard.writeText(r.url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {}
         const until = new Date(r.exp).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
         setMsg(`${emails.length ? (r.sent ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}, and the link is copied.` : `The link is ready (copied), but the email didn’t go out${r.reason ? `: ${r.reason}` : ''}.`) : 'Link copied. Paste it anywhere.'} It works until ${until}.`);
@@ -77,7 +78,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   // stops an upload in the middle; with nothing uploading, clears the form
   const cancel = () => {
     if (busy && stop.current) { stop.current.abort(); return; }
-    setFiles([]); setTo(''); setName(''); setMessage(''); setMsg(''); setLink(''); setDays(30);
+    setFiles([]); setTo(''); setName(''); setMessage(''); setMsg(''); setLink(''); setDays(14);
   };
 
   return (

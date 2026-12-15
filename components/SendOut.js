@@ -1,47 +1,92 @@
 'use client';
 import { useRef, useState } from 'react';
-import { supabase, api } from '@/lib/supabase';
+import { api } from '@/lib/supabase';
+import { uploadWithProgress, fmtSpeed, fmtLeft } from '@/lib/upload';
 import { useApp } from '@/components/AppShell';
 
 const fmt = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
-/** Engineer → artist: pick files, they upload, the artist's team gets an email with a download button for each. */
+/**
+ * Send files out, two ways:
+ *  - Anyone (like WeTransfer): upload, get a link to copy, and optionally email it to people. Link lasts 30 days.
+ *  - A project's team: the artist's team gets an email with a download button for each file (14 days).
+ */
 export default function SendOut({ projectId = null, title = '' }) {
   const { projects = [] } = useApp() || {};
+  const [mode, setMode] = useState(projectId ? 'team' : 'anyone');
   const [pid, setPid] = useState(projectId || '');
   const [files, setFiles] = useState([]);
+  const [to, setTo] = useState('');
+  const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
+  const [pct, setPct] = useState(0);
   const [msg, setMsg] = useState('');
+  const [link, setLink] = useState('');
+  const [copied, setCopied] = useState(false);
   const [hot, setHot] = useState(false);
-  const input = useRef(null);
-  const add = (list) => setFiles((fs) => [...fs, ...Array.from(list || []).filter((f) => f.size > 0)].slice(0, 50));
+  const input = useRef(null), folder = useRef(null);
+  const add = (list) => { setLink(''); setFiles((fs) => [...fs, ...Array.from(list || []).filter((f) => f.size > 0)].slice(0, 200)); };
   const total = files.reduce((n, f) => n + f.size, 0);
-  const send = async () => {
-    if (!pid) return setMsg('Pick the project to send to.');
-    if (!files.length) return setMsg('Add at least one file.');
-    setMsg(''); setBusy('Getting ready…');
-    try {
-      const { slots } = await api('/api/sendout', { step: 'start', projectId: pid, files: files.map((f) => ({ name: f.name, size: f.size })) });
-      for (let i = 0; i < slots.length; i++) {
-        setBusy(`Uploading ${i + 1} of ${slots.length}…`);
-        const { error } = await supabase().storage.from('mixes').uploadToSignedUrl(slots[i].path, slots[i].token, files[i], { contentType: files[i].type || 'application/octet-stream' });
-        if (error) throw new Error(`${files[i].name}: ${error.message}`);
-      }
-      setBusy('Emailing the artist…');
-      const r = await api('/api/sendout', { step: 'done', projectId: pid, message, files: slots.map((s, i) => ({ path: s.path, name: files[i].name, size: files[i].size })) });
-      setMsg(`Sent ${r.files} file${r.files > 1 ? 's' : ''} to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. You’ll get a confirmation too.`);
-      setFiles([]); setMessage('');
-    } catch (e) { setMsg(e.message); }
-    setBusy('');
+
+  // uploads every file with one shared progress bar (by bytes), speed and time left
+  const upload = async (slots) => {
+    let done = 0;
+    for (let i = 0; i < slots.length; i++) {
+      const f = files[i];
+      const { error } = await uploadWithProgress({ path: slots[i].path, token: slots[i].token, file: f, onProgress: (e) => {
+        setPct((done + e.sent) / total);
+        setBusy(`Uploading ${i + 1} of ${slots.length} · ${Math.round(((done + e.sent) / total) * 100)}%${e.speed ? ` · ${fmtSpeed(e.speed)}` : ''}${e.left ? ` · ${fmtLeft(e.left)}` : ''}`);
+      } });
+      if (error) throw new Error(`${f.name}: ${error.message}`);
+      done += f.size;
+    }
   };
+
+  const send = async () => {
+    if (!files.length) return setMsg('Add at least one file.');
+    if (mode === 'team' && !pid) return setMsg('Pick the project to send to.');
+    const emails = to.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean);
+    const bad = emails.find((e) => !/^\S+@\S+\.\S+$/.test(e));
+    if (bad) return setMsg(`“${bad}” doesn’t look like an email.`);
+    setMsg(''); setLink(''); setPct(0); setBusy('Getting ready…');
+    try {
+      const meta = files.map((f) => ({ name: f.webkitRelativePath || f.name, size: f.size }));
+      if (mode === 'anyone') {
+        const { id, slots } = await api('/api/transfer', { step: 'start', files: meta });
+        await upload(slots);
+        setBusy(emails.length ? 'Emailing…' : 'Making your link…');
+        const r = await api('/api/transfer', { step: 'done', id, to: emails, title: name, message, files: slots.map((s, i) => ({ path: s.path, name: meta[i].name, size: meta[i].size })) });
+        setLink(r.url);
+        try { await navigator.clipboard.writeText(r.url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {}
+        setMsg(emails.length ? (r.sent ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}, and the link is copied.` : `The link is ready (copied), but the email didn’t go out${r.reason ? `: ${r.reason}` : ''}.`) : 'Link copied. Paste it anywhere.');
+      } else {
+        const { slots } = await api('/api/sendout', { step: 'start', projectId: pid, files: meta });
+        await upload(slots);
+        setBusy('Emailing the artist…');
+        const r = await api('/api/sendout', { step: 'done', projectId: pid, message, files: slots.map((s, i) => ({ path: s.path, name: files[i].name, size: files[i].size })) });
+        setMsg(`Sent ${r.files} file${r.files > 1 ? 's' : ''} to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. You’ll get a confirmation too.`);
+      }
+      setFiles([]); setMessage(''); setTo(''); setName('');
+    } catch (e) { setMsg(e.message); }
+    setBusy(''); setPct(0);
+  };
+
   return (
     <div className={`panel sendout ${hot ? 'hot' : ''}`} style={{ marginBottom: 24 }}
       onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setHot(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHot(false); }}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setHot(false); add(e.dataTransfer?.files); }}>
-      <h3>Send files to the artist</h3>
-      <p className="muted small" style={{ margin: 0 }}>Stems, instrumentals, a session, anything. The artist’s team gets an email with a download button for each file (links last 14 days).</p>
-      {!projectId && (
+      <div className="sohead">
+        <h3>Send files</h3>
+        {!projectId && (
+          <div className="seg3" role="radiogroup" aria-label="Send to">
+            <button type="button" role="radio" aria-checked={mode === 'anyone'} onClick={() => setMode('anyone')}>Anyone · link</button>
+            <button type="button" role="radio" aria-checked={mode === 'team'} onClick={() => setMode('team')}>An artist’s team</button>
+          </div>
+        )}
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>{mode === 'anyone' ? 'Up to 200 files. You get a link to copy (good for 30 days), and anyone you add below gets an email. You’ll hear when it’s downloaded.' : 'The artist’s team gets an email with a download button for each file (links last 14 days).'}</p>
+      {mode === 'team' && !projectId && (
         <div className="fld"><label htmlFor="so-p">Project</label>
           <select id="so-p" value={pid} onChange={(e) => setPid(e.target.value)}>
             <option value="">Pick a project…</option>
@@ -49,13 +94,26 @@ export default function SendOut({ projectId = null, title = '' }) {
           </select></div>
       )}
       <button type="button" className="sendoutdrop" onClick={() => input.current?.click()} disabled={!!busy}>
-        {files.length ? `${files.length} file${files.length > 1 ? 's' : ''} · ${fmt(total)} · tap to add more` : 'Drop files here, or tap to pick'}
+        {files.length ? `${files.length} file${files.length > 1 ? 's' : ''} · ${fmt(total)} · tap to add more` : 'Drop files or a folder here, or tap to pick'}
       </button>
-      {files.length > 0 && <ul className="sendoutlist">{files.map((f, i) => <li key={i}><span>{f.name}</span><small>{fmt(f.size)}</small><button type="button" className="link small" onClick={() => setFiles((fs) => fs.filter((_, k) => k !== i))} disabled={!!busy}>Remove</button></li>)}</ul>}
-      <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your stems…'} /></div>
-      <div className="row-actions"><button className="btn small primary" onClick={send} disabled={!!busy || !files.length}>{busy || 'Send to artist'}</button></div>
+      {!busy && <button type="button" className="link small" style={{ justifySelf: 'start' }} onClick={() => folder.current?.click()}>Pick a folder instead</button>}
+      {files.length > 0 && <ul className="sendoutlist">{files.map((f, i) => <li key={i}><span>{f.webkitRelativePath || f.name}</span><small>{fmt(f.size)}</small><button type="button" className="link small" onClick={() => setFiles((fs) => fs.filter((_, k) => k !== i))} disabled={!!busy}>Remove</button></li>)}</ul>}
+      {mode === 'anyone' && <>
+        <div className="fld"><label htmlFor="so-to">Email to <span className="opt">optional, separate with commas</span></label><input id="so-to" type="email" multiple value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@email.com" /></div>
+        <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder="Superman stems" /></div>
+      </>}
+      <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
+      {busy && pct > 0 && <div className="pbar"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>}
+      <div className="row-actions"><button className="btn small primary" onClick={send} disabled={!!busy || !files.length}>{busy || (mode === 'anyone' ? (to.trim() ? 'Send' : 'Get a link') : 'Send to artist')}</button></div>
+      {link && (
+        <div className="share-link"><code>{link}</code>
+          <button className={`btn small copybtn ${copied ? 'done' : ''}`} onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2200); } catch {} }}>{copied ? '✓ Copied' : 'Copy'}</button>
+          <a className="btn small" href={link} target="_blank" rel="noreferrer">Open</a>
+        </div>
+      )}
       {msg && <p className="toast-inline">{msg}</p>}
       <input ref={input} type="file" multiple className="vh" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+      <input ref={folder} type="file" multiple webkitdirectory="" className="vh" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
     </div>
   );
 }

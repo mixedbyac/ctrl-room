@@ -129,7 +129,7 @@ export default function Inbox() {
             <Link className="btn small" href="/dropbox">Dropbox settings</Link></div>
           <div className="ptools" role="tablist" aria-label="Portal tools">
             <button role="tab" aria-selected={tool === 'link'} onClick={() => setTool(tool === 'link' ? null : 'link')}>⇪ Link for one project</button>
-            <button role="tab" aria-selected={tool === 'send'} onClick={() => setTool(tool === 'send' ? null : 'send')}>➚ Send files to an artist</button>
+            <button role="tab" aria-selected={tool === 'send'} onClick={() => setTool(tool === 'send' ? null : 'send')}>➚ Send files</button>
           </div>
           {tool === 'link' && <ProjectLink />}
           {tool === 'send' && <SendOut />}

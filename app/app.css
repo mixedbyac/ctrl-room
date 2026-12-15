@@ -2592,3 +2592,14 @@ body.playing .mini .mart.spin { animation-play-state: running; }
   .sharepop .shtitle { text-align: left; }
 }
 @keyframes shUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* send-to-anyone download page */
+.xfer .bdbox { border-style: solid; border-color: rgba(255,255,255,.08); background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01)); }
+.xfernote { max-width: 46ch; margin: 2px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.05); text-align: left; line-height: 1.5; white-space: pre-wrap; }
+.xferext { font-style: normal; font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 5px; background: rgba(255,255,255,.08); color: var(--muted); }
+.xfer .bdlist button { opacity: .8; font-size: 16px; }
+.xfer .bdlist button:hover { opacity: 1; color: var(--sig); }
+
+.sendout .sohead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sendout .sohead h3 { margin: 0; }
+.sendout .pbar { margin-top: 4px; }

@@ -26,7 +26,7 @@ export default function Transfer() {
     try {
       const blob = await zipFromUrls(t.files.map((f) => ({ path: f.name, url: f.url })), (ev) => setBusy(`Zipping ${Math.min(ev.done + 1, ev.total)} of ${ev.total}…`));
       const href = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = href; a.download = `${(t.title || 'Files').replace(/[\\/:*?"<>|]+/g, '-')}.zip`; document.body.appendChild(a); a.click(); a.remove();
+      const a = document.createElement('a'); a.href = href; a.download = `CTRL-ROOM_${String(t.title || t.files[0]?.name?.replace(/\.[a-z0-9]{1,5}$/i, '') || 'Files').replace(/[\\/:*?"<>|]+/g, '-').trim()}.zip`; // e.g. CTRL-ROOM_Superman Stems.zip document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(href), 120000);
       setBusy('');
     } catch (e) { setBusy(''); setErr(`${e.message} Try the files one at a time below.`); }

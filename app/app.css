@@ -2637,3 +2637,7 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 @media (max-width: 700px) { .sentlist li { grid-template-columns: minmax(0, 1fr) auto; } .sentexp { display: none; } .sentacts { grid-column: 1 / -1; } }
 .sendout .somore { justify-self: start; color: var(--muted); }
 .sendout .somore:hover { color: var(--ink); }
+
+.sendout .soform { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; transition: opacity .2s; }
+.sendout .soform.locked { opacity: .45; }
+.sendout .soform.locked * { cursor: default; }

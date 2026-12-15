@@ -28,8 +28,12 @@ export default function SendOut({ projectId = null, title = '' }) {
   const [copied, setCopied] = useState(false);
   const [hot, setHot] = useState(false);
   const input = useRef(null), folder = useRef(null), stop = useRef(null);
-  const add = (list) => { setLink(''); setFiles((fs) => [...fs, ...Array.from(list || []).filter((f) => f.size > 0)].slice(0, 200)); };
+  const locked = !!link; // a link was just made: the form greys out and stays as a record of what's in it
+  const add = (list) => { if (link) return; setFiles((fs) => [...fs, ...Array.from(list || []).filter((f) => f.size > 0)].slice(0, 200)); };
   const total = files.reduce((n, f) => n + f.size, 0);
+  // the title, unless you type one: the folder's name, or the file's name (no extension)
+  const bare = (n) => String(n || '').replace(/\.[a-z0-9]{1,5}$/i, '');
+  const autoTitle = !files.length ? '' : files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : files.length === 1 ? bare(files[0].name) : `${bare(files[0].name)} + ${files.length - 1} more`;
 
   // uploads every file with one shared progress bar (by bytes), speed and time left
   const upload = async (slots) => {
@@ -59,7 +63,7 @@ export default function SendOut({ projectId = null, title = '' }) {
         const { id, slots } = await api('/api/transfer', { step: 'start', files: meta });
         await upload(slots);
         setBusy(emails.length ? 'Emailing…' : 'Making your link…');
-        const r = await api('/api/transfer', { step: 'done', id, to: emails, title: name, message, days, files: slots.map((s, i) => ({ path: s.path, name: meta[i].name, size: meta[i].size })) });
+        const r = await api('/api/transfer', { step: 'done', id, to: emails, title: name.trim() || autoTitle, message, days, files: slots.map((s, i) => ({ path: s.path, name: meta[i].name, size: meta[i].size })) });
         setLink(r.url);
         try { window.dispatchEvent(new Event('ctrl-room:sent')); } catch {}
         try { await navigator.clipboard.writeText(r.url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {}
@@ -72,7 +76,7 @@ export default function SendOut({ projectId = null, title = '' }) {
         const r = await api('/api/sendout', { step: 'done', projectId: pid, message, files: slots.map((s, i) => ({ path: s.path, name: files[i].name, size: files[i].size })) });
         setMsg(`Sent ${r.files} file${r.files > 1 ? 's' : ''} to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. You’ll get a confirmation too.`);
       }
-      setFiles([]); setMessage(''); setTo(''); setName('');
+      if (mode === 'team') { setFiles([]); setMessage(''); setTo(''); setName(''); }
     } catch (e) { setMsg(e.canceled ? 'Canceled. Nothing was sent.' : e.message); }
     setBusy(''); setPct(0); stop.current = null;
   };
@@ -103,6 +107,7 @@ export default function SendOut({ projectId = null, title = '' }) {
             {projects.filter((p) => !p.archived).map((p) => <option key={p.id} value={p.id}>{p.artist ? `${p.artist} · ` : ''}{p.title}</option>)}
           </select></div>
       )}
+      <fieldset className={`soform ${locked ? 'locked' : ''}`} disabled={locked || !!busy}>
       <button type="button" className="sendoutdrop" onClick={() => input.current?.click()} disabled={!!busy}>
         {files.length ? `${files.length} file${files.length > 1 ? 's' : ''} · ${fmt(total)} · tap to add more` : 'Drop files or a folder here, or tap to pick'}
       </button>
@@ -112,7 +117,7 @@ export default function SendOut({ projectId = null, title = '' }) {
       <button type="button" className="link small somore" onClick={() => setMore(!more)} aria-expanded={more}>{more ? 'Fewer options' : `More options${mode === 'anyone' ? ` · expires in ${days === 7 ? '1 week' : days === 14 ? '2 weeks' : `${days} day${days > 1 ? 's' : ''}`}` : ''}`}</button>
       {more && <>
         {mode === 'anyone' && <>
-          <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder="Superman stems" /></div>
+          <div className="fld"><label htmlFor="so-n">Title <span className="opt">optional</span></label><input id="so-n" value={name} onChange={(e) => setName(e.target.value)} placeholder={autoTitle || 'Superman stems'} /></div>
           <div className="fld"><label>Link expires</label>
             <div className="seg3 sodays" role="radiogroup" aria-label="Link expires after">
               {[[1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']].map(([d, l]) => (
@@ -122,11 +127,13 @@ export default function SendOut({ projectId = null, title = '' }) {
         </>}
         <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
       </>}
+      </fieldset>
       {busy && pct > 0 && <div className="pbar"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>}
       {busy && <p className="muted small soprog">{busy}</p>}
       <div className="row-actions soacts">
-        <button className="btn primary" onClick={send} disabled={!!busy || !files.length}>{busy ? 'Sending…' : mode === 'anyone' ? (to.trim() ? 'Send' : 'Get a link') : 'Send to artist'}</button>
-        {(busy || files.length > 0 || to || message || name) && <button className="btn" onClick={cancel}>Cancel</button>}
+        {locked ? <button className="btn primary" onClick={cancel}>New send</button>
+          : <button className="btn primary" onClick={send} disabled={!!busy || !files.length}>{busy ? 'Sending…' : mode === 'anyone' ? (to.trim() ? 'Send' : 'Get a link') : 'Send to artist'}</button>}
+        {!locked && (busy || files.length > 0 || to || message || name) && <button className="btn" onClick={cancel}>Cancel</button>}
       </div>
       {link && (
         <div className="share-link"><code>{link}</code>

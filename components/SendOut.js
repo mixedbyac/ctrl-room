@@ -25,7 +25,7 @@ export default function SendOut({ projectId = null, title = '' }) {
   const [link, setLink] = useState('');
   const [copied, setCopied] = useState(false);
   const [hot, setHot] = useState(false);
-  const input = useRef(null), folder = useRef(null);
+  const input = useRef(null), folder = useRef(null), stop = useRef(null);
   const add = (list) => { setLink(''); setFiles((fs) => [...fs, ...Array.from(list || []).filter((f) => f.size > 0)].slice(0, 200)); };
   const total = files.reduce((n, f) => n + f.size, 0);
 
@@ -34,11 +34,11 @@ export default function SendOut({ projectId = null, title = '' }) {
     let done = 0;
     for (let i = 0; i < slots.length; i++) {
       const f = files[i];
-      const { error } = await uploadWithProgress({ path: slots[i].path, token: slots[i].token, file: f, onProgress: (e) => {
+      const { error } = await uploadWithProgress({ path: slots[i].path, token: slots[i].token, file: f, signal: stop.current?.signal, onProgress: (e) => {
         setPct((done + e.sent) / total);
         setBusy(`Uploading ${i + 1} of ${slots.length} · ${Math.round(((done + e.sent) / total) * 100)}%${e.speed ? ` · ${fmtSpeed(e.speed)}` : ''}${e.left ? ` · ${fmtLeft(e.left)}` : ''}`);
       } });
-      if (error) throw new Error(`${f.name}: ${error.message}`);
+      if (error) throw error.canceled ? Object.assign(new Error('Canceled.'), { canceled: true }) : new Error(`${f.name}: ${error.message}`);
       done += f.size;
     }
   };
@@ -50,6 +50,7 @@ export default function SendOut({ projectId = null, title = '' }) {
     const bad = emails.find((e) => !/^\S+@\S+\.\S+$/.test(e));
     if (bad) return setMsg(`“${bad}” doesn’t look like an email.`);
     setMsg(''); setLink(''); setPct(0); setBusy('Getting ready…');
+    stop.current = new AbortController();
     try {
       const meta = files.map((f) => ({ name: f.webkitRelativePath || f.name, size: f.size }));
       if (mode === 'anyone') {
@@ -68,8 +69,13 @@ export default function SendOut({ projectId = null, title = '' }) {
         setMsg(`Sent ${r.files} file${r.files > 1 ? 's' : ''} to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. You’ll get a confirmation too.`);
       }
       setFiles([]); setMessage(''); setTo(''); setName('');
-    } catch (e) { setMsg(e.message); }
-    setBusy(''); setPct(0);
+    } catch (e) { setMsg(e.canceled ? 'Canceled. Nothing was sent.' : e.message); }
+    setBusy(''); setPct(0); stop.current = null;
+  };
+  // stops an upload in the middle; with nothing uploading, clears the form
+  const cancel = () => {
+    if (busy && stop.current) { stop.current.abort(); return; }
+    setFiles([]); setTo(''); setName(''); setMessage(''); setMsg(''); setLink('');
   };
 
   return (
@@ -104,11 +110,15 @@ export default function SendOut({ projectId = null, title = '' }) {
       </>}
       <div className="fld"><label htmlFor="so-m">Message <span className="opt">optional</span></label><textarea id="so-m" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={title ? `Here are the stems for ${title}…` : 'Here are your files…'} /></div>
       {busy && pct > 0 && <div className="pbar"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>}
-      <div className="row-actions"><button className="btn small primary" onClick={send} disabled={!!busy || !files.length}>{busy || (mode === 'anyone' ? (to.trim() ? 'Send' : 'Get a link') : 'Send to artist')}</button></div>
+      {busy && <p className="muted small soprog">{busy}</p>}
+      <div className="row-actions soacts">
+        <button className="btn primary" onClick={send} disabled={!!busy || !files.length}>{busy ? 'Sending…' : mode === 'anyone' ? (to.trim() ? 'Send' : 'Get a link') : 'Send to artist'}</button>
+        {(busy || files.length > 0 || to || message || name) && <button className="btn" onClick={cancel}>Cancel</button>}
+      </div>
       {link && (
         <div className="share-link"><code>{link}</code>
-          <button className={`btn small copybtn ${copied ? 'done' : ''}`} onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2200); } catch {} }}>{copied ? '✓ Copied' : 'Copy'}</button>
-          <a className="btn small" href={link} target="_blank" rel="noreferrer">Open</a>
+          <button className={`btn copybtn ${copied ? 'done' : ''}`} onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2200); } catch {} }}>{copied ? '✓ Copied' : 'Copy'}</button>
+          <a className="btn" href={link} target="_blank" rel="noreferrer">Open</a>
         </div>
       )}
       {msg && <p className="toast-inline">{msg}</p>}

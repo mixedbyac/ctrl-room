@@ -2603,3 +2603,11 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .sendout .sohead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .sendout .sohead h3 { margin: 0; }
 .sendout .pbar { margin-top: 4px; }
+
+/* send panel: every button the same size */
+.sendout .btn { height: 40px; min-width: 112px; padding: 0 18px; justify-content: center; font-size: 14px; border-radius: 12px; }
+.sendout .soacts { gap: 8px; }
+.sendout .share-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sendout .share-link code { flex: 1 1 220px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sendout .seg3 button { height: 34px; }
+.sendout .soprog { margin: 0; font-variant-numeric: tabular-nums; }

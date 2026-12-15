@@ -49,8 +49,7 @@ export default function Transfer() {
           <h1 className="up">{t.files.length === 1 ? 'A file for you' : `${t.files.length} files for you`}</h1>
           <div className="xferfrom">
             {t.sender?.photo ? <img src={t.sender.photo} alt="" /> : <span className="xferav" aria-hidden="true">{String(t.who || '?').slice(0, 1).toUpperCase()}</span>}
-            <span><b>{t.who}</b>{t.sender?.verified && <svg className="xferok" viewBox="0 0 24 24" aria-label="Verified"><path d="M12 2l2.4 2.1 3.2-.4.9 3.1 2.8 1.6-1.1 3 1.1 3-2.8 1.6-.9 3.1-3.2-.4L12 22l-2.4-2.1-3.2.4-.9-3.1L2.7 15.6l1.1-3-1.1-3 2.8-1.6.9-3.1 3.2.4z" fill="currentColor" /><path d="M8 12.5l2.6 2.5L16 9.5" fill="none" stroke="#0f0f10" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-              {t.sender?.credit ? <small>{t.sender.credit}</small> : null}</span>
+            <span className="xfername"><b>{t.who}</b>{t.sender?.verified && <svg className="xferok" viewBox="0 0 24 24" aria-label="Verified"><path d="M12 2l2.4 2.1 3.2-.4.9 3.1 2.8 1.6-1.1 3 1.1 3-2.8 1.6-.9 3.1-3.2-.4L12 22l-2.4-2.1-3.2.4-.9-3.1L2.7 15.6l1.1-3-1.1-3 2.8-1.6.9-3.1 3.2.4z" fill="currentColor" /><path d="M8 12.5l2.6 2.5L16 9.5" fill="none" stroke="#0f0f10" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
           </div>
           <p className="bdsub">{t.title ? <><b>{t.title}</b> · </> : null}{fmt(total)}</p>
           {t.message && <p className="xfernote">{t.message}</p>}

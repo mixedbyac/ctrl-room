@@ -1,5 +1,6 @@
 'use client';
 import { isPlaylist } from '@/lib/playlist';
+import PrivateChip from '@/components/PrivateChip';
 import { showFor, isPrivate } from '@/lib/hidden';
 import { makeLive } from '@/lib/hiddenclient';
 import { warmMp3 } from '@/lib/mp3client';
@@ -354,9 +355,7 @@ export default function ProjectPage() {
                 {canEdit && <span className="rtools" />}{/* move and rename live in the ⋯ menu (or drag the row) */}
                 <span className="rtrail">
                   {eng && (() => { const pv = vs.filter((v) => isPrivate(p, v)).at(-1); return pv ? (
-                    <button className="vs-golive rgolive" onClick={async () => { try { await makeLive(p.id, pv.id); load(); } catch (e) { alert(e.message); } }} title={`${pv.label} is private — only you can hear it. Tap to let clients listen.`}>
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
-                      <span>{pv.label}</span><b>Make live</b></button>) : null; })()}
+                    <PrivateChip className="rgolive" label={pv.label} onLive={async () => { try { await makeLive(p.id, pv.id); load(); } catch (e) { alert(e.message); } }} />) : null; })()}
                   {vs.length > 0 && (() => { const cur = currentMix(s, vs) || vs.at(-1); const n = noteCounts[cur?.id] || 0; return (
                     <button className={`rcomment ${n ? '' : 'none'}`} onClick={() => openTrack(s.id, cur?.id)} aria-label={`Comment on ${s.title}${n ? ` (${n} open on ${cur.label})` : ''}`} title={n ? `${n} open on ${cur.label}` : undefined}><CommentIcon />{n ? <span>{n}</span> : null}</button>); })()}
                   <SongMenu song={s} versions={vs} project={p} eng={eng} canEdit={canEdit} queue={queue} onChange={load}

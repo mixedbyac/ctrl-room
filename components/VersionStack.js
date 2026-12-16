@@ -3,6 +3,7 @@ import NotifyClient from '@/components/NotifyClient';
 import { pingDownload } from '@/lib/pushclient';
 import { downloadMp3, isWavFile } from '@/lib/mp3client';
 import { isPrivate } from '@/lib/hidden';
+import PrivateChip from '@/components/PrivateChip';
 import { makeLive, makePrivate } from '@/lib/hiddenclient';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -167,9 +168,7 @@ export default function VersionStack({ song, project, versions, noteCounts = {},
               {eng && editing === `${v.id}:name` ? <InlineText autoFocus value={name} onSave={(t) => save(v, { note: t || null }, 'Saved.')} onDone={() => setEditing(null)} width={14} label="Version name" className="vs-name" /> : <b className="vs-name">{name}</b>}
               <small>{[isDemo(v) ? 'Demo' : v.id === active?.id ? (song.active_version ? 'Active' : 'Latest') : '', song.approved_version === v.id ? 'Approved' : '', shortDate(v.created_at), v.duration ? mmss(v.duration) : ''].filter(Boolean).join(' · ')}<QualityBadge v={v} short /></small>
             </span>
-            {eng && isPrivate(project, v) && <button className="vs-golive" onClick={(e) => { e.stopPropagation(); setLive(v, true); }} title="Only you can hear this. Tap to let clients listen.">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
-              <span>Private</span><b>Make live</b></button>}
+            {eng && isPrivate(project, v) && <PrivateChip onLive={() => setLive(v, true)} />}
             <Link className={`vs-notes ${n ? '' : 'none'}`} href={`/s/${song.id}?v=${v.id}#notes`} onClick={(e) => { e.stopPropagation(); if (onOpen) { e.preventDefault(); onOpen(v); } }} title={n ? `${n} note${n > 1 ? 's' : ''}` : 'No notes yet'}><NoteIcon /><span>{n}</span></Link>
             <span className="vs-label" onClick={(e) => { if (editing === `${v.id}:label`) e.stopPropagation(); }}>{eng && editing === `${v.id}:label` ? <InlineText autoFocus value={v.label} onSave={(t) => rename(v, t)} onDone={() => setEditing(null)} width={3} label={`Rename ${v.label}`} className="vs-lab" /> : <span className="mono">{v.label}</span>}</span>
             <span className="vs-moreWrap" onClick={(e) => e.stopPropagation()}>

@@ -2690,3 +2690,20 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .vs-item.priv .vs-name { opacity: .85; }
 @media (max-width: 560px) { .vs-golive span { display: none; } }
 .rtrail .rgolive { margin: 0 6px 0 0; }
+
+/* phones: one layer at a time. When a sheet, menu or pop-up is open, the mini player and tabs slide away,
+   and come back when it closes, so nothing ever sits on top of (or behind) anything else. */
+@media (max-width: 900px) {
+  .mini, .tabbar { transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+  body:has(.spop, .sharepop, .snote, .vs-menu, .tvmenu, .npcompose.sheet, .moresheet, .ctxmenu, .vpicklist, .plusmenu, .sendfinpop, .cpicker, .askc, .qsheet, .gmodal, .npmodal) .mini {
+    transform: translateY(calc(100% + 90px)); opacity: 0; pointer-events: none;
+  }
+  body:has(.spop, .sharepop, .snote, .vs-menu, .tvmenu, .npcompose.sheet, .ctxmenu, .vpicklist, .plusmenu, .sendfinpop, .askc, .qsheet, .gmodal, .npmodal) .tabbar {
+    transform: translateY(110%); opacity: 0; pointer-events: none;
+  }
+  /* with the tabs out of the way, sheets sit right at the bottom */
+  .sharepop:not(.smenu .sharepop) { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .smenu .sharewrap { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 46; }
+  .snote { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 46; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .mini, .tabbar { transition: none; } }

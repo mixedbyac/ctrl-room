@@ -1,8 +1,9 @@
 'use client';
+import { isPlaylist } from '@/lib/playlist';
 import { setViewerEng } from '@/lib/hidden';
 import { useLive } from '@/lib/live';
 import { SITE_URL } from '@/lib/site';
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState , useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { selectWithVersions } from '@/lib/embed';
@@ -38,7 +39,8 @@ export default function AppShell({ children }) {
   const router = useRouter();
   const [session, setSession] = useState(undefined); // undefined = still checking
   const [eng, setEng] = useState(false);
-  const [projects, setProjects] = useState([]);
+  const [allProjects, setProjects] = useState([]);
+  const projects = useMemo(() => (eng ? allProjects : allProjects.filter((p) => !isPlaylist(p))), [allProjects, eng]); // playlists are yours alone
   const [portalHost, setPortalHost] = useState(false);
   useEffect(() => setPortalHost(PORTAL_HOSTS.includes(window.location.hostname.toLowerCase())), []);
   const isPublic = portalHost || PUBLIC.some((p) => pathname === p || pathname.startsWith(p + '/'));

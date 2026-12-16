@@ -1,4 +1,5 @@
 'use client';
+import { isPlaylist } from '@/lib/playlist';
 import { showFor, isPrivate } from '@/lib/hidden';
 import { makeLive } from '@/lib/hiddenclient';
 import { warmMp3 } from '@/lib/mp3client';
@@ -108,6 +109,7 @@ export default function ProjectPage() {
     let { data, error } = await selectWithVersions((V) => sb.from('projects').select(`*, songs(*, ${V}(${cols}))`).eq('id', id).single());
     if (error && /column/i.test(error.message)) ({ data, error } = await selectWithVersions((V) => sb.from('projects').select(`*, songs(*, ${V}(*))`).eq('id', id).single())); // older database
     if (data) data.songs = (data.songs || []).sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+    if (data && !eng && isPlaylist(data)) data = null; // playlists are the engineer's alone
     if (data && !eng) data.songs.forEach((x) => { x.versions = showFor(x.versions || [], data, false); }); // private versions: engineers only
     setP(data || null);
     if (data && eng && (await mergeDuplicateSongs([data]))) { load(); reloadProjects(); return; } // fold a files-only twin into the real song
@@ -255,16 +257,16 @@ export default function ProjectPage() {
           <div className="pinfo">
             <EditableTitle value={p.title} canEdit={canEdit} label="project" onSave={async (t) => { if (viaAdmin) await api('/api/admin', { action: 'title', projectId: p.id, title: t }); else await supabase().from('projects').update({ title: t }).eq('id', p.id); load(); reloadProjects(); }} />
             <p className="partist"><ArtistName name={p.artist} link /></p>
-            <p className="psub">{p.songs.length} song{p.songs.length === 1 ? '' : 's'} · {approved} approved{p.release ? ` · out ${fmtDate(p.release)}` : ''}</p>
+            <p className="psub">{isPlaylist(p) ? <>Playlist · {p.songs.length} song{p.songs.length === 1 ? '' : 's'}</> : <>{p.songs.length} song{p.songs.length === 1 ? '' : 's'} · {approved} approved{p.release ? ` · out ${fmtDate(p.release)}` : ''}</>}</p>
             <p className="pcredit"><Credit project={p} /></p>
-            <Deadline p={p} eng={eng} onSaved={load} />
+            {!isPlaylist(p) && <Deadline p={p} eng={eng} onSaved={load} />}
             <div className="prow">
               {firstPlayable && <button className="bigplay" onClick={() => (pl.current?.project?.id === p.id ? pl.toggle() : playSong(firstPlayable))} aria-label={projectPlaying ? 'Pause' : 'Play the project'}>
                 <svg viewBox="0 0 24 24">{projectPlaying ? <path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" /> : <path d="M7 4.5v15l13-7.5z" />}</svg></button>}
               <ShareButton kind="project" id={p.id} eng={eng} title={p.title} />
               <DownloadAll p={p} eng={eng} />
               {!eng && <span className="chipnote">{ready ? `${ready} mix${ready > 1 ? 'es' : ''} waiting on you` : "You're all caught up"}</span>}
-              {eng && approved > 0 && <SendFinals p={p} approved={approved} />}
+              {eng && approved > 0 && !isPlaylist(p) && <SendFinals p={p} approved={approved} />}
               {eng && <AddPlus p={p} onSaved={load} unpaid={(inv.list || []).some((i) => i.status === 'unpaid')} onPick={(k) => setPanel(panel === k ? null : k)} />}
             </div>
           </div>
@@ -273,7 +275,7 @@ export default function ProjectPage() {
         {eng && panel === 'share' && <PanelShell onClose={() => setPanel(null)}><SharePanel p={p} onSaved={load} /></PanelShell>}
         {eng && panel === 'invoice' && <PanelShell onClose={() => setPanel(null)}><InvoicePanel project={p} firstSongId={p.songs[0]?.id} onChange={inv.load} /></PanelShell>}
         {!eng && <InvoiceNotice list={inv.list} />}
-        {eng && approved > 0 && !p.allow_download && <DownloadNudge p={p} approved={approved} onSaved={load} />}
+        {eng && approved > 0 && !p.allow_download && !isPlaylist(p) && <DownloadNudge p={p} approved={approved} onSaved={load} />}
         {eng && <AddMixes p={p} onSaved={load} />}
         {eng && panel === 'add' && <PanelShell onClose={() => setPanel(null)}><AddSong p={p} onSaved={() => { load(); setPanel(null); }} /></PanelShell>}
         {eng && panel === 'demo' && <PanelShell onClose={() => setPanel(null)}><DemoPanel p={p} onSaved={load} /></PanelShell>}
@@ -347,7 +349,7 @@ export default function ProjectPage() {
                   <span className="eq"><span /><span /><span /></span></button>}
                 <Link className="ropen" href={`/s/${s.id}`} onDoubleClick={(e) => { if (canEdit && !selecting) { e.preventDefault(); setRenaming(s.id); } }} title={canEdit ? 'Double-click to rename' : undefined} onClick={(e) => { if (selecting) { e.preventDefault(); toggleSel(s.id); return; } if (renaming === s.id) return e.preventDefault(); if (vs.length) { e.preventDefault(); playSong({ ...s, versions: vs }); } }}>{canEdit && renaming === s.id
                   ? <RowRename song={s} onDone={(t) => renameSong(s, t)} />
-                  : <span className="t ttl">{s.title}{last && isDemo(last) && <em className="rdemo">Demo</em>}</span>}<span className="rsub"><span className={`dot ${s.status}`}>{sub}</span>{last ? <span>· {shortDate(last.created_at)}</span> : null}</span></Link>
+                  : <span className="t ttl">{s.title}{last && isDemo(last) && !isPlaylist(p) && <em className="rdemo">Demo</em>}</span>}<span className="rsub">{isPlaylist(p) ? (last ? <span>{[last.duration ? mmss(last.duration) : '', shortDate(last.created_at)].filter(Boolean).join(' · ')}</span> : <span>No file yet</span>) : <><span className={`dot ${s.status}`}>{sub}</span>{last ? <span>· {shortDate(last.created_at)}</span> : null}</>}</span></Link>
                 {cols.map((c) => cell[c.k])}
                 {canEdit && <span className="rtools" />}{/* move and rename live in the ⋯ menu (or drag the row) */}
                 <span className="rtrail">
@@ -515,6 +517,17 @@ function AddPlus({ p, onSaved, onPick, unpaid }) {
     if (error) { setDl(!next); setDlMsg(/allow_download/.test(error.message) ? 'Run supabase/015_downloads.sql in Supabase first.' : error.message); return; }
     onSaved?.();
   };
+  const [pl, setPl] = useState(isPlaylist(p));
+  const [plMsg, setPlMsg] = useState('');
+  useEffect(() => { setPl(isPlaylist(p)); }, [p?.settings?.playlist]); // eslint-disable-line
+  const togglePl = async () => {
+    const next = !pl; setPl(next); setPlMsg('');
+    const sb = supabase();
+    const { data: cur } = await sb.from('projects').select('settings').eq('id', p.id).single();
+    const { error } = await sb.from('projects').update({ settings: { ...(cur?.settings || {}), playlist: next } }).eq('id', p.id);
+    if (error) { setPl(!next); setPlMsg(error.message); return; }
+    onSaved?.();
+  };
   const box = useRef(null);
   useEffect(() => {
     if (!open) return;
@@ -543,6 +556,7 @@ function AddPlus({ p, onSaved, onPick, unpaid }) {
           <span className="pmsep" role="separator" />
           <Row k="share" icon="@" title="Client access" />
           <button role="menuitemcheckbox" aria-checked={dl} className="pmdl" onClick={toggleDl} title={dlMsg || (dl ? 'The artist’s team can download mixes' : 'They can listen, not download')}><span className="pmi">↓</span><span><b>Downloads</b>{dlMsg && <small>{dlMsg}</small>}</span><span className={`switch sm ${dl ? 'on' : ''}`} aria-hidden="true"><i /></span></button>
+          <button role="menuitemcheckbox" aria-checked={pl} className="pmdl" onClick={togglePl} title={pl ? 'Just yours: no clients, no mix status' : 'Make this a playlist just for you'}><span className="pmi">♫</span><span><b>Playlist</b><small>{plMsg || 'Just for you, no mix stuff'}</small></span><span className={`switch sm ${pl ? 'on' : ''}`} aria-hidden="true"><i /></span></button>
           <Row k="invoice" icon="$" title="Invoices" dot={unpaid} />
           <Row k="edit" icon="✎" title="Edit details" />
         </div>

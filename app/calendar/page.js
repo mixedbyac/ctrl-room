@@ -1,4 +1,5 @@
 'use client';
+import { isPlaylist } from '@/lib/playlist';
 import { useLive } from '@/lib/live';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -25,7 +26,7 @@ export default function CalendarPage() {
 
   const load = useCallback(async () => {
     const { data } = await supabase().from('projects').select('id,title,artist,type,release,seed,cover_path,archived,settings, songs(id,title,status,eta,seed,cover_path,approved_version,received_at,downloaded_at,mixing_at)').eq('archived', false);
-    setProjects(data || []);
+    setProjects((data || []).filter((p) => !isPlaylist(p))); // playlists have no dates
   }, []);
   useEffect(() => { if (eng) load(); }, [eng, load]);
   useLive(() => { if (eng) load(); });

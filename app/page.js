@@ -1,4 +1,5 @@
 'use client';
+import { isPlaylist } from '@/lib/playlist';
 import { byRecent } from '@/lib/recent';
 import { useLive } from '@/lib/live';
 import { mergeDuplicateSongs } from '@/lib/mergesongs';
@@ -59,7 +60,7 @@ function EngineerHome() {
     });
   }, []);
 
-  const songs = useMemo(() => (projects || []).flatMap((p) => (p.songs || []).map((s) => ({ p, s }))), [projects]);
+  const songs = useMemo(() => (projects || []).filter((p) => !isPlaylist(p)).flatMap((p) => (p.songs || []).map((s) => ({ p, s }))), [projects]); // playlists stay out of the mix counts
   const today = todayISO();
   const week = Array.from({ length: 7 }, (_, i) => addDaysISO(today, i));
   const dueOn = (d) => songs.filter(({ s }) => s.eta === d && stillDue(s));
@@ -214,7 +215,7 @@ function ClientHome() {
   const [projects, setProjects] = useState(null);
   useEffect(() => {
     supabase().from('projects').select('*, songs(id,title,status,seed,cover_path,eta,approved_version,received_at,downloaded_at,mixing_at)').eq('archived', false).order('created_at', { ascending: false })
-      .then(({ data }) => setProjects(data || []));
+      .then(({ data }) => setProjects((data || []).filter((p) => !isPlaylist(p))));
   }, []);
   if (!projects) return <><TopBar crumbs={[{ label: 'Home' }]} /><section className="page"><p className="muted">Loading…</p></section></>;
   return (

@@ -1,10 +1,11 @@
 import { admin, json, fail, getConfig, setConfig } from '@/lib/server';
 import { SITE_URL } from '@/lib/site';
 import { accountEmails, signupNudge, sendEmail, alertEngineers } from '@/lib/invite';
+import { runNudges } from '@/lib/nudges';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const DAY = 864e5;
 const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -77,5 +78,7 @@ export async function GET(req) {
       }
     }
   } catch {}
+  // mixes waiting on the client's notes: a nudge every 3 days (lib/nudges.js)
+  try { out.waiting = await runNudges(db); } catch (e) { out.waitingError = e.message; }
   return json({ ok: true, ...out });
 }

@@ -147,8 +147,8 @@ export default function Inbox() {
               <Cover seed={u.projects?.seed} path={u.projects?.cover_path} size={120} />
               <div style={{ minWidth: 0 }}>
                 <h3 className="ttl">{u.projects?.title || u.songs?.[0]?.hold?.title || 'Project'}{!u.downloaded_at && <span className="new">NEW</span>}</h3>
-                {u.songs?.some((s) => s.held) && <div className="m heldnote">Not on your projects yet{u.projects ? ' · adds to this project' : ' · makes a new project'}</div>}
-                <div className="m">{u.name} · {u.artist}{u.phone ? ` · ${u.phone}` : ''} · {u.email} · {ago(u.created_at)}</div>
+                {u.songs?.some((s) => s.held) && <div className="m heldnote">{u.projects ? 'Not in this project yet' : 'Not a project yet'}</div>}
+                <div className="m">{[u.name, u.artist, u.phone, u.email, ago(u.created_at)].map((x) => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}</div>
                 {u.message && <p className="msgq">“{u.message}”</p>}
                 <ul className="songsent">
                   {(u.songs || []).map((s) => (
@@ -160,10 +160,10 @@ export default function Inbox() {
               <div className="acts">
                 {(u.songs || []).some((s) => s.files) && <button className={`btn small ${u.downloaded_at ? '' : 'primary'}`} onClick={() => download(u)} disabled={!!dl[u.id]}>
                   {dl[u.id] || <><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 6 }}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Download</>}</button>}
-                {u.downloaded_at ? <span className="m">Downloaded {ago(u.downloaded_at)}</span> : <button className="btn small quiet" onClick={() => markDownloaded(u)}>Mark downloaded</button>}
-                {u.songs?.some((s) => s.held) ? <button className="btn small primary" onClick={() => place(u)} disabled={!!dl[`a${u.id}`]}>{dl[`a${u.id}`] ? 'Adding…' : '+ Add to projects'}</button>
+                {u.downloaded_at ? <span className="m">Downloaded {ago(u.downloaded_at)}</span> : <button className="btn small quiet actq" onClick={() => markDownloaded(u)}>Mark downloaded</button>}
+                {u.songs?.some((s) => s.held) ? <button className="btn small primary" onClick={() => place(u)} disabled={!!dl[`a${u.id}`]}>{dl[`a${u.id}`] ? 'Adding…' : u.projects ? '+ Add to project' : '+ Make project'}</button>
                   : u.projects && <Link className="btn small" href={`/p/${u.projects.id}`}>Open project</Link>}
-                <button className="btn small quiet" onClick={() => archive(u, !u.archived)}>{u.archived ? 'Move to inbox' : 'Archive'}</button>
+                <button className="btn small quiet actq" onClick={() => archive(u, !u.archived)}>{u.archived ? 'Move to inbox' : 'Archive'}</button>
               </div>
             </article>
           )) : view === 'archived' ? <div className="empty-state"><strong>Nothing archived</strong>Archive a send once you’ve dealt with it to keep your inbox clear.</div>

@@ -2718,3 +2718,13 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 .rtrail .pchip { margin: 0 4px 0 0; }
 @media (hover: hover) { .pchip:not(.armed):hover .pchip-t { font-size: 0; } .pchip:not(.armed):hover .pchip-t::after { content: 'Make live'; font-size: 11.5px; } }
 @media (max-width: 560px) { .rtrail .pchip:not(.armed) .pchip-t { display: none; } }
+
+/* Portal inbox card on phones: main actions side by side (same size), the quiet ones as a small row under them */
+@media (max-width: 640px) {
+  .ucard .acts { grid-auto-flow: row; grid-template-columns: 1fr 1fr; justify-items: stretch; width: 100%; gap: 8px; margin-top: 12px; }
+  .ucard .acts > .btn:not(.actq), .ucard .acts > a.btn { height: 44px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; padding: 0 12px; font-size: 14px; }
+  .ucard .acts > .actq, .ucard .acts > span.m { grid-column: auto; height: 34px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-size: 13px; padding: 0 8px; background: none; border: 0; color: var(--muted); }
+  .ucard .acts > :nth-last-child(1):nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) { .ucard .acts > .actq, .ucard .acts > span.m { order: 2; } .ucard .acts > :nth-last-child(1):nth-child(odd) { grid-column: auto; } }
+@media (max-width: 640px) { .ucard .path { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; font-size: 11px; margin-top: 8px; } }

@@ -13,7 +13,7 @@ import Cover from '@/components/Cover';
 import { artOf } from '@/lib/art';
 import ArtistName from '@/components/ArtistName';
 import { useNames, nameFor } from '@/components/Names';
-import { fmtDate, todayISO, addDaysISO, statusText, ago, mmss, fmtBytes, latestMix, mixesOf, nextLabel, stillDue, lastMixAt, stillOpen, currentMix } from '@/lib/format';
+import { fmtDate, todayISO, addDaysISO, statusText, ago, mmss, fmtBytes, latestMix, mixesOf, nextLabel, stillDue, lastMixAt, stillOpen, currentMix, realSongs } from '@/lib/format';
 
 export default function HomePage() {
   const { eng, session } = useApp();
@@ -122,7 +122,7 @@ function EngineerHome() {
           {projects.length ? (
             <div className="shelf">
               {projects.map((p) => {
-                const n = p.songs?.length || 0, ap = (p.songs || []).filter((s) => s.status === 'approved').length;
+                const n = realSongs(p.songs).length, ap = realSongs(p.songs).filter((s) => s.status === 'approved').length;
                 const next = (p.songs || []).filter((s) => stillDue(s)).map((s) => s.eta).sort()[0];
                 return (
                   <Link key={p.id} className="pcard" href={`/p/${p.id}`}>
@@ -226,7 +226,7 @@ function ClientHome() {
         {projects.length ? (
           <div className="shelf">
             {projects.map((p) => {
-              const n = p.songs?.length || 0, rv = (p.songs || []).filter((s) => s.status === 'review').length;
+              const n = realSongs(p.songs).length, rv = realSongs(p.songs).filter((s) => s.status === 'review').length;
               return (
                 <Link key={p.id} className="pcard" href={`/p/${p.id}`}>
                   <span className="pc-art"><span className="pc-rec" /><Cover seed={p.seed} path={p.cover_path} size={360} /></span>

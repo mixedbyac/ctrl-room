@@ -31,7 +31,7 @@ import { touchProject } from '@/lib/recent';
 import { supabase, api } from '@/lib/supabase';
 import { useApp, TopBar } from '@/components/AppShell';
 import Cover from '@/components/Cover';
-import { fmtDate, shortDate, statusText, mmss, latestMix, mixesOf, currentMix, fmtBytes, todayISO, demoOf, isDemo } from '@/lib/format';
+import { fmtDate, shortDate, statusText, mmss, latestMix, mixesOf, currentMix, fmtBytes, todayISO, demoOf, isDemo, realSongs } from '@/lib/format';
 import { uploadDemo } from '@/lib/demo';
 import { parseMixName, matchSong } from '@/lib/filename';
 import { deliverFile } from '@/lib/deliver';
@@ -262,7 +262,7 @@ export default function ProjectPage() {
           <div className="pinfo">
             <EditableTitle value={p.title} canEdit={canEdit} label="project" onSave={async (t) => { if (viaAdmin) await api('/api/admin', { action: 'title', projectId: p.id, title: t }); else await supabase().from('projects').update({ title: t }).eq('id', p.id); load(); reloadProjects(); }} />
             <p className="partist"><ArtistName name={p.artist} link /></p>
-            <p className="psub">{isPlaylist(p) ? <>Playlist · {p.songs.length} song{p.songs.length === 1 ? '' : 's'}</> : <>{p.songs.length} song{p.songs.length === 1 ? '' : 's'} · {approved} approved{p.release ? ` · out ${fmtDate(p.release)}` : ''}</>}</p>
+            <p className="psub">{isPlaylist(p) ? <>Playlist · {realSongs(p.songs).length} song{realSongs(p.songs).length === 1 ? '' : 's'}</> : <>{realSongs(p.songs).length} song{realSongs(p.songs).length === 1 ? '' : 's'} · {approved} approved{p.release ? ` · out ${fmtDate(p.release)}` : ''}</>}</p>
             <p className="pcredit"><Credit project={p} /></p>
             {!isPlaylist(p) && <Deadline p={p} eng={eng} onSaved={load} />}
             <div className="prow">
@@ -498,7 +498,7 @@ function DownloadNudge({ p, approved, onSaved }) {
   return (
     <div className="dlnudge" role="status">
       <span className="dlnudgeicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg></span>
-      <span className="dlnudgetext"><b>{approved === p.songs.length ? 'Everything’s approved.' : `${approved} song${approved > 1 ? 's' : ''} approved.`} Make it downloadable?</b>
+      <span className="dlnudgetext"><b>{approved === realSongs(p.songs).length ? 'Everything’s approved.' : `${approved} song${approved > 1 ? 's' : ''} approved.`} Make it downloadable?</b>
         <small>{msg || 'Turn on downloads for the artist’s team, and let them know by email.'}</small></span>
       {!msg && <span className="dlnudgeacts">
         <button className="btn small primary" disabled={busy} onClick={() => go(true)}>{busy ? 'Turning on…' : 'Turn on & email client'}</button>

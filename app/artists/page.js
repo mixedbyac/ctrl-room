@@ -8,7 +8,7 @@ import { supabase, api } from '@/lib/supabase';
 import { useApp, TopBar } from '@/components/AppShell';
 import Cover from '@/components/Cover';
 import { hashStr, artOf } from '@/lib/art';
-import { fmtDate, todayISO, statusText, shortDate } from '@/lib/format';
+import { fmtDate, todayISO, statusText, shortDate, realSongs } from '@/lib/format';
 import { ArtistHero, ArtistAvatar } from '@/components/ArtistProfile';
 import ArtistTeam from '@/components/ArtistTeam';
 import AddArtist from '@/components/AddArtist';
@@ -94,9 +94,9 @@ function Artists() {
             )) : <p className="emptyday">Nothing in progress. Every song is signed off.</p>}
           </div></section>
           <section className="asec"><h2 className="h2 up">Projects</h2><div className="shelf">
-            {artist.projects.map((p) => { const n = p.songs?.length || 0, ap = (p.songs || []).filter((s) => s.status === 'approved').length;
+            {artist.projects.map((p) => { const n = realSongs(p.songs).length, ap = realSongs(p.songs).filter((s) => s.status === 'approved').length;
               return <Link key={p.id} className="pcard" href={`/p/${p.id}`}><span className="pc-art"><span className="pc-rec" /><Cover seed={p.seed} path={p.cover_path} size={360} /></span>
-                <b className="ttl">{p.title}</b><span className="pc-sub">{(p.songs || []).length} song{(p.songs || []).length === 1 ? '' : 's'}{p.release ? ` · out ${fmtDate(p.release)}` : ''}</span>
+                <b className="ttl">{p.title}</b><span className="pc-sub">{n} song{n === 1 ? '' : 's'}{p.release ? ` · out ${fmtDate(p.release)}` : ''}</span>
                 <span className="pc-bar"><i style={{ width: `${n ? (ap / n) * 100 : 0}%` }} /></span><span className="pc-sub">{ap} of {n} approved</span></Link>; })}
           </div></section>
           {(eng || canEditArtist(artist.name)) && <ArtistTeam artist={artist.name} projects={artist.projects} eng={eng} />}

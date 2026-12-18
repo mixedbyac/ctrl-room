@@ -139,7 +139,7 @@ export function PlayerProvider({ eng, children }) {
     const id = songId || s?.id;
     if (!s || !p) {
       const { data } = await sb.from('songs').select('*, projects(*)').eq('id', id).single();
-      if (!data) return;
+      if (!data) return false;
       s = data; p = data.projects;
     }
     if (!vs) {
@@ -147,7 +147,7 @@ export function PlayerProvider({ eng, children }) {
       vs = data || [];
     }
     vs = orderVersions(showFor(vs, p, eng));
-    if (!vs.length) return;
+    if (!vs.length) return false; // nothing playable (no mix yet, just files from the Portal): the caller moves on
     await signed(vs.map((v) => v.storage_path));
     const v = vs.find((x) => x.id === versionId) || currentMix(s, vs) || vs[vs.length - 1];
     Object.values(audios.current).forEach((x) => { if (x !== handoff) x.pause(); });
@@ -156,15 +156,16 @@ export function PlayerProvider({ eng, children }) {
     setCurrent(next);
     if (q) setQueue(q);
     const a = audioFor(v);
-    if (!a) return;
+    if (!a) return false;
     a.preload = 'auto';
-    if (handoff && a === handoff && !a.paused) { setDuration(a.duration || v.duration || 0); setPlaying(true); return; } // already rolling from the end of the last song
+    if (handoff && a === handoff && !a.paused) { setDuration(a.duration || v.duration || 0); setPlaying(true); return true; } // already rolling from the end of the last song
     // the other versions get ready too (just the start; they buffer around the playhead as the song plays)
     vs.forEach((x) => { if (x.id !== v.id) { const o = audioFor(x); if (o && o.paused && o.readyState < 2) o.preload = 'metadata'; } });
     setDuration(a.duration || v.duration || 0);
     const go = () => { try { a.currentTime = at || 0; } catch {} setTime(at || 0); a.muted = false; if (autoplay) { a.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); playSiblings(a); } };
     if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
-  }, [audioFor, signed]);
+    return true;
+  }, [audioFor, signed, eng]);
 
   const pause = useCallback(() => { const a = curAudio(); if (a) a.pause(); siblings().forEach((x) => x.pause()); setPlaying(false); }, []); // eslint-disable-line
   const resume = useCallback(() => { const a = curAudio(); if (a) { a.muted = false; a.play().then(() => setPlaying(true)).catch(() => {}); playSiblings(a); } }, []); // eslint-disable-line
@@ -288,10 +289,13 @@ export function PlayerProvider({ eng, children }) {
     if (dir < 0) { const a = curAudio(); if (a && a.currentTime > 3) { seek(0); return; } }
     const ids = queue.length ? queue : [c.song.id];
     const i = ids.indexOf(c.song.id);
-    const to = ids[i + dir];
-    if (!to) { if (auto) setPlaying(false); return; }
-    const pre = nextData.current?.songId === to ? nextData.current : null; // already fetched near the end of the last song
-    await play(pre ? { songId: to, song: pre.song, project: pre.project, versions: pre.versions, queue: ids } : { songId: to, queue: ids });
+    // the next song with something to play: songs with no mix yet (or just Portal files) are skipped, not a dead end
+    for (let k = i + dir; k >= 0 && k < ids.length; k += dir) {
+      const to = ids[k];
+      const pre = nextData.current?.songId === to && nextData.current.versions ? nextData.current : null; // already fetched near the end of the last song
+      if (await play(pre ? { songId: to, song: pre.song, project: pre.project, versions: pre.versions, queue: ids } : { songId: to, queue: ids })) return;
+    }
+    if (auto) setPlaying(false);
   }, [queue, play, seek]); // eslint-disable-line
   // last stretch of a song: fetch and start loading the next one so it starts with no gap
   const nextData = useRef(null);
@@ -299,18 +303,22 @@ export function PlayerProvider({ eng, children }) {
     const c = curRef.current;
     if (!c) return;
     const ids = queue.length ? queue : [c.song.id];
-    const to = ids[ids.indexOf(c.song.id) + 1];
-    if (!to || nextData.current?.songId === to) return;
-    nextData.current = { songId: to };
+    const from = ids.indexOf(c.song.id);
+    if (from < 0 || nextData.current?.after === c.song.id) return;
+    nextData.current = { after: c.song.id };
     const sb = supabase();
-    const { data: s } = await sb.from('songs').select('*, projects(*)').eq('id', to).single();
-    const { data: vs } = await sb.from('versions').select('*').eq('song_id', to).order('created_at');
-    const list = orderVersions(showFor(vs || [], s?.projects, eng));
-    if (!s || !list.length) { nextData.current = null; return; }
+    // the next song that has something playable (skip ones with no mix yet)
+    let s = null, list = [], to = null;
+    for (let k = from + 1; k < ids.length && k <= from + 8; k++) {
+      const [{ data: sd }, { data: vs }] = await Promise.all([sb.from('songs').select('*, projects(*)').eq('id', ids[k]).single(), sb.from('versions').select('*').eq('song_id', ids[k]).order('created_at')]);
+      const l = orderVersions(showFor(vs || [], sd?.projects, eng));
+      if (sd && l.length) { s = sd; list = l; to = ids[k]; break; }
+    }
+    if (!s) { nextData.current = { after: c.song.id }; return; }
     await signed(list.map((v) => v.storage_path));
     const v = currentMix(s, list) || list[list.length - 1];
     const a = audioFor(v); if (a) { a.preload = 'auto'; try { a.load(); } catch {} }
-    nextData.current = { songId: to, song: s, project: s.projects, versions: list, versionId: v.id, audio: a };
+    nextData.current = { after: c.song.id, songId: to, song: s, project: s.projects, versions: list, versionId: v.id, audio: a };
   }, [queue, signed, audioFor]);
   const nextRef = useRef(null);
   nextRef.current = (auto) => step(1, auto);
@@ -338,7 +346,7 @@ export function PlayerProvider({ eng, children }) {
       if (a && playing && a.duration && a.duration - a.currentTime < 25 && (aheadOf(a) >= a.duration - a.currentTime - 0.5 || a.duration - a.currentTime < 6)) prepareNext();
       // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
       if (a && playing && !a.paused && a.duration && a.duration - a.currentTime < 0.09 && !a._handed) {
-        const n = nextData.current, b = n?.audio;
+        const n = nextData.current?.after === curRef.current?.song?.id ? nextData.current : null, b = n?.audio; // only the song lined up after this one
         if (b && b.readyState >= 3) {
           a._handed = true;
           try { b.currentTime = 0; } catch {}

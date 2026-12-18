@@ -238,6 +238,7 @@ export default function SharedListen() {
   // between them is instant and stays in sync. Costs a little loading time, which the logo covers.
   const bank = useRef({}); // versionId -> Audio, for the current song
   const preloaded = useRef({}); // url -> Audio, the next song getting ready
+  const autoNext = useRef(false); // the last song just ended on its own: start the next one as soon as it is set up
   const [ready, setReady] = useState(false);
   const [booted, setBooted] = useState(false); // the logo shows only on the first load
   // each time someone opens the link: a short entrance (cover blooms in, title rises, waveform draws across).
@@ -304,12 +305,13 @@ export default function SharedListen() {
     if (first.readyState >= 3) isReady();
     const all = Object.values(els);
     const onMeta = (e) => { if (e.target === audio.current) setDur(e.target.duration || cur.version.duration || 0); };
-    const onEnd = (e) => { if (e.target !== audio.current || e.target._handed) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { setIdx(idx + 1); setTimeout(() => playAll().catch(() => setPlaying(false)), 0); } else setPlaying(false); };
+    const onEnd = (e) => { if (e.target !== audio.current || e.target._handed) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { autoNext.current = true; setIdx(idx + 1); } else setPlaying(false); }; // the next song starts once its player is set up (below)
     const onStopped = (e) => { if (e.target === audio.current) { all.forEach((x) => x.pause()); setPlaying(false); } }; // another player or tab started
     const onStarve = (e) => { if (e.target === audio.current) { all.forEach((x) => { if (x !== e.target && x.muted && !x.paused) x.pause(); }); lastSync = performance.now() + 5000; } }; // the one you hear ran short: it gets all the bandwidth
     all.forEach((x) => { x.addEventListener('waiting', onStarve); x.addEventListener('stalled', onStarve); });
     all.forEach((x) => { x.addEventListener('loadedmetadata', onMeta); x.addEventListener('ended', onEnd); x.addEventListener('ctrl-room:stopped', onStopped); });
-    if (!first.paused) setPlaying(true); // handed over from the end of the last song: already rolling
+    if (!first.paused) { setPlaying(true); autoNext.current = false; } // handed over from the end of the last song: already rolling
+    else if (autoNext.current) { autoNext.current = false; setTimeout(() => playAll().catch(() => setPlaying(false)), 0); } // the last song ended: carry straight on
     let raf;
     let lastSet = 0, lastSync = 0;
     const tick = () => {

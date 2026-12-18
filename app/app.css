@@ -2728,3 +2728,5 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 }
 @media (max-width: 640px) { .ucard .acts > .actq, .ucard .acts > span.m { order: 2; } .ucard .acts > :nth-last-child(1):nth-child(odd) { grid-column: auto; } }
 @media (max-width: 640px) { .ucard .path { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; font-size: 11px; margin-top: 8px; } }
+/* iPhone: pull bottom-pinned bars back down if iOS left the screen short after the keyboard (see lib/viewportfix.js) */
+@media (max-width: 900px) { .tabbar, .mini, .moresheet { margin-bottom: calc(-1 * var(--vvfix, 0px)); } }

@@ -1,6 +1,7 @@
 'use client';
 import { isPlaylist } from '@/lib/playlist';
 import { setViewerEng } from '@/lib/hidden';
+import { startViewportFix } from '@/lib/viewportfix';
 import { useLive } from '@/lib/live';
 import { SITE_URL } from '@/lib/site';
 import { createContext, useCallback, useContext, useEffect, useRef, useState , useMemo } from 'react';
@@ -38,6 +39,7 @@ export default function AppShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const [session, setSession] = useState(undefined); // undefined = still checking
+  useEffect(() => startViewportFix(), []); // keep the tabs and player pinned to the real bottom on iPhone
   const [eng, setEng] = useState(false);
   const [allProjects, setProjects] = useState([]);
   const projects = useMemo(() => (eng ? allProjects : allProjects.filter((p) => !isPlaylist(p))), [allProjects, eng]); // playlists are yours alone

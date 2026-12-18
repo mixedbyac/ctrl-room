@@ -1,4 +1,5 @@
 'use client';
+import { usePeaks } from '@/lib/peaksclient';
 import { useEffect, useRef, useState } from 'react';
 import { exportToLogic } from '@/lib/midimarkers';
 import { emailArtistOn, setEmailArtist, notifyArtist } from '@/lib/notifyartist';
@@ -15,7 +16,7 @@ export function Scrub({ v, notes, time, dur, seek, eng, plays, header = null }) 
   const cv = useRef(null), wrap = useRef(null);
   const [hover, setHover] = useState(null);
   const drag = useRef(false);
-  const peaks = v?.peaks || null;
+  const peaks = usePeaks(v);
   useEffect(() => {
     const c = cv.current; if (!c) return;
     drawWave(c, { peaks, prog: dur ? time / dur : 0, hover });

@@ -1,4 +1,5 @@
 'use client';
+import { usePeaks } from '@/lib/peaksclient';
 import { drawWave } from '@/lib/wavedraw';
 import { onlyOne } from '@/lib/onlyone';
 import { makeArt } from '@/lib/art';
@@ -43,7 +44,8 @@ function BgArt({ src, full, seed }) {
   return <div className="lbg" aria-hidden="true">{src ? <canvas ref={cv} width={12} height={12} /> : <Cover as="div" seed={seed} size={200} className="lbgart" />}<i /></div>;
 }
 
-function Wave({ peaks, time, duration, onSeek }) {
+function Wave({ version, token, time, duration, onSeek }) {
+  const peaks = usePeaks(version, { t: token });
   const cv = useRef(null), wrap = useRef(null);
   useEffect(() => {
     const el = cv.current; if (!el) return;
@@ -116,7 +118,7 @@ function SharePlayer({ cur, p, name, artSrc, artFull, artSeed, playing, toggle, 
           </div>
           <div>
             <div className="npwavewrap">
-              <Wave peaks={cur.version.peaks} time={time} duration={dur} onSeek={seek} />
+              <Wave version={cur.version} token={token} time={time} duration={dur} onSeek={seek} />
               {composing && pinAt != null && dur > 0 && <span className="nppin" style={{ left: `${Math.min(100, (pinAt / dur) * 100)}%` }} aria-hidden="true" />}
               {dur > 0 && timed.map((n) => <button key={n.id} className={`npmark ${active?.id === n.id ? 'on' : ''}`} style={{ left: `${Math.min(100, (n.t / dur) * 100)}%` }} onClick={() => seek(n.t)} aria-label={`${n.author_name || 'Note'} at ${mmss(n.t)}`}><span>{initials2(n.author_name)}</span></button>)}
               {active && !composing && dur > 0 && <span className="npbubble" key={active.id} style={{ '--x': `${Math.min(100, (active.t / dur) * 100)}%` }}><b>{active.author_name || 'Listener'}</b> {active.body}</span>}
@@ -260,10 +262,16 @@ export default function SharedListen() {
     if (!b) return;
     const on = !!(a && !a.paused), t = a ? a.currentTime : 0;
     try { if (Math.abs(b.currentTime - t) > 0.04) b.currentTime = t; } catch {}
-    if (on && b.paused) { b.muted = true; b.play().catch(() => {}); }
-    if (a) a.muted = true; // the old one goes quiet first (it keeps running silently, ready to flip back)
-    b.muted = false;
-    if (!on) b.pause();
+    if (isTouch() && on && a && a !== b) {
+      // phones: start the new one from the tap, and let go of the old one as soon as it's really playing (never two streams)
+      b.muted = false;
+      b.play().then(() => { a.muted = true; a.pause(); }).catch(() => {});
+    } else {
+      if (on && b.paused) { b.muted = true; b.play().catch(() => {}); }
+      if (a) a.muted = true; // the old one goes quiet first (it keeps running silently, ready to flip back)
+      b.muted = false;
+      if (!on) b.pause();
+    }
     audio.current = b;
     if (track.current) track.current.vid = nv.id;
     setDur(b.duration || nv.duration || 0);
@@ -298,6 +306,8 @@ export default function SharedListen() {
     const onMeta = (e) => { if (e.target === audio.current) setDur(e.target.duration || cur.version.duration || 0); };
     const onEnd = (e) => { if (e.target !== audio.current || e.target._handed) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { setIdx(idx + 1); setTimeout(() => playAll().catch(() => setPlaying(false)), 0); } else setPlaying(false); };
     const onStopped = (e) => { if (e.target === audio.current) { all.forEach((x) => x.pause()); setPlaying(false); } }; // another player or tab started
+    const onStarve = (e) => { if (e.target === audio.current) { all.forEach((x) => { if (x !== e.target && x.muted && !x.paused) x.pause(); }); lastSync = performance.now() + 5000; } }; // the one you hear ran short: it gets all the bandwidth
+    all.forEach((x) => { x.addEventListener('waiting', onStarve); x.addEventListener('stalled', onStarve); });
     all.forEach((x) => { x.addEventListener('loadedmetadata', onMeta); x.addEventListener('ended', onEnd); x.addEventListener('ctrl-room:stopped', onStopped); });
     if (!first.paused) setPlaying(true); // handed over from the end of the last song: already rolling
     let raf;
@@ -308,10 +318,10 @@ export default function SharedListen() {
         // update the screen ~5 times a second (every frame made phones too busy to respond to taps)
         if (now - lastSet > (a.paused ? 120 : 200)) { lastSet = now; setTime((prev) => (Math.abs(prev - a.currentTime) > 0.05 ? a.currentTime : prev)); }
         // last stretch of the song: start loading the next one so it begins with no gap
-        if (!a.paused && a.duration && a.duration - a.currentTime < 25 && idx < songs.length - 1) {
+        if (!a.paused && a.duration && a.duration - a.currentTime < 25 && idx < songs.length - 1 && (aheadOf(a) >= a.duration - a.currentTime - 0.5 || a.duration - a.currentTime < 6)) { // only once this song is fully in, so the next can't take its bandwidth
           const nx = songs[idx + 1];
           // the version that will play buffers fully; its other versions only fetch their headers (they fill in once it's playing)
-          (nx.vlist?.length ? nx.vlist : [nx.version]).forEach((v) => { const u = v.url; if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = v.id === nx.version.id ? 'auto' : 'metadata'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
+          (isTouch() ? [nx.version] : nx.vlist?.length ? nx.vlist : [nx.version]).forEach((v) => { const u = v.url; if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = v.id === nx.version.id ? 'auto' : 'metadata'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
         }
         // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
         if (!a.paused && !a._handed && a.duration && a.duration - a.currentTime < 0.09 && idx < songs.length - 1) {
@@ -357,8 +367,10 @@ export default function SharedListen() {
   };
   // the one other version most likely to be compared (the next one in the list) plays along silently so switching is instant;
   // the rest wait, so they don't eat the bandwidth the one you hear needs
+  function isTouch() { return typeof window !== 'undefined' && (!!window.matchMedia?.('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent)); }
   function aheadOf(a) { try { const t = a.currentTime; for (let k = 0; k < a.buffered.length; k++) if (a.buffered.start(k) <= t + 0.1 && a.buffered.end(k) >= t) return a.buffered.end(k) - t; } catch {} return 0; }
   function nearOf(a) {
+    if (isTouch()) return []; // phones: one stream at a time (a silent second WAV stream is what made playback skip)
     const list = cur?.vlist || [], i = list.findIndex((v) => bank.current[v.id] === a);
     const n = list[i + 1] || list[i - 1];
     const x = n ? bank.current[n.id] : null;
@@ -465,7 +477,7 @@ export default function SharedListen() {
               : <p className="credit lcredit">{data.credit.photo && <img src={data.credit.photo} alt="" />}<span>{data.credit.text}</span>{data.credit.verified && <BlueCheck kind="engineer" />}</p>)}
             {cur ? <>
               {data.kind === 'project' && <p className="lnow">{playing ? 'Playing' : 'Up'}: <b>{cur.title}</b>{isDemoV(cur.version) && <em className="ldemo">Demo</em>}</p>}
-              <div className="lwavebox"><Wave peaks={cur.version.peaks} time={time} duration={dur} onSeek={seek} />
+              <div className="lwavebox"><Wave version={cur.version} token={token} time={time} duration={dur} onSeek={seek} />
                 <div className="nptimes mono"><span>{mmss(time)}</span><span className="npfmt">{quality(cur.version) ? <QualityBadge v={cur.version} info /> : cur.approved ? 'Final mix' : 'Mix in progress'}</span><span>{mmss(dur)}</span></div></div>
               <div className="lacts">
               {cur.vlist?.length > 1 && <LinkVersions list={cur.vlist} cur={cur.version} approvedId={cur.approvedVersion} onPick={switchVersion} />}

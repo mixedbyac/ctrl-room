@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { drawWave } from '@/lib/wavedraw';
 import { onlyOne } from '@/lib/onlyone';
+import { usePeaks } from '@/lib/peaksclient';
 import { pingPush, pingDownload } from '@/lib/pushclient';
 import { emailArtistOn, notifyArtist } from '@/lib/notifyartist';
 import Cover, { CoverTint } from '@/components/Cover';
@@ -85,6 +86,9 @@ export function PlayerProvider({ eng, children }) {
       a.src = u;
       a.addEventListener('ended', () => { if (!a._handed && curRef.current?.versionId === v.id) nextRef.current?.(true); });
       a.addEventListener('loadedmetadata', () => { if (curRef.current?.versionId === v.id) setDuration(a.duration || 0); });
+      // the one you hear ran short of data: give it all the bandwidth (pause the silent ones until it has a cushion again)
+      const starved = () => { if (curRef.current?.versionId !== v.id) return; Object.values(audios.current).forEach((x) => { if (x !== a && x.muted && !x.paused) x.pause(); }); warm.current = performance.now() + 5000; };
+      a.addEventListener('waiting', starved); a.addEventListener('stalled', starved);
       a.addEventListener('ctrl-room:stopped', () => { if (curRef.current?.versionId === v.id) { stopAll(); setPlaying(false); } }); // something else started playing
       // link expired (left paused a long time): get a fresh one and carry on from the same spot
       a.addEventListener('error', async () => {
@@ -109,7 +113,13 @@ export function PlayerProvider({ eng, children }) {
   const stopAll = () => Object.values(audios.current).forEach((a) => a.pause());
   // the one other version most likely to be compared (the mix just before this one) stays warmed up in sync; the rest wait.
   // Streaming every version at once was eating the bandwidth the playing one needs
+  // phones/tablets: never stream a second version alongside the one you hear. Two big WAV streams (plus the seeks that keep
+  // them in sync) share the phone's connection and audio decoder, and that's what made playback skip. Switching versions
+  // on a phone lines the other one up at the same spot when you tap instead (a beat slower, never a skip).
+  const touch = useRef(false);
+  useEffect(() => { touch.current = !!window.matchMedia?.('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent); }, []);
   const siblings = () => {
+    if (touch.current) return [];
     const c = curRef.current; if (!c) return [];
     const i = c.versions.findIndex((x) => x.id === c.versionId);
     const near = c.versions[i + 1] || c.versions[i - 1];
@@ -224,7 +234,7 @@ export function PlayerProvider({ eng, children }) {
   const warm = useRef(0);
   const warmSiblings = useCallback((t) => {
     const c = curRef.current;
-    if (!c) return;
+    if (!c || touch.current) return; // phones: don't pull other versions over the connection while one is playing
     c.versions.filter((x) => x.id !== c.versionId).slice(-4).forEach((x) => {
       const b = audioFor(x);
       if (!b || !b.paused || b.readyState < 1) return;
@@ -324,7 +334,8 @@ export function PlayerProvider({ eng, children }) {
       r.vel += (target - r.vel) * (target > r.vel ? 2.2 : 1.1) * dt;
       // (covers spin with a CSS animation now; writing a style on <body> every frame made scrolling choppy while music played)
       if (!eng && a && playing && a.duration) listen(a);
-      if (a && playing && a.duration && a.duration - a.currentTime < 25) prepareNext();
+      // line up the next song near the end, but only once this one is fully downloaded, so it never competes for bandwidth
+      if (a && playing && a.duration && a.duration - a.currentTime < 25 && (aheadOf(a) >= a.duration - a.currentTime - 0.5 || a.duration - a.currentTime < 6)) prepareNext();
       // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
       if (a && playing && !a.paused && a.duration && a.duration - a.currentTime < 0.09 && !a._handed) {
         const n = nextData.current, b = n?.audio;
@@ -438,8 +449,9 @@ function MiniPlayer() {
   const pl = usePlayer();
   const cv = useRef(null), wrap = useRef(null);
   const c = pl.current, v = pl.version;
+  const peaks = usePeaks(v);
   useEffect(() => {
-    drawWave(cv.current, { peaks: v?.peaks, prog: pl.duration ? pl.time / pl.duration : 0, size: 'sm' });
+    drawWave(cv.current, { peaks, prog: pl.duration ? pl.time / pl.duration : 0, size: 'sm' });
   });
   if (!c || !v) return null;
   const seekAt = (e) => { const r = wrap.current.getBoundingClientRect(); pl.seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * pl.duration); };
@@ -467,8 +479,9 @@ function MiniPlayer() {
 }
 
 /* ---------- full-screen Now Playing ---------- */
-function Wave({ peaks, time, duration, onSeek, height = 72 }) {
+function Wave({ version, time, duration, onSeek, height = 72 }) {
   const cv = useRef(null), wrap = useRef(null);
+  const peaks = usePeaks(version);
   useEffect(() => {
     const el = cv.current; if (!el) return;
     drawWave(el, { peaks, prog: duration ? time / duration : 0 });
@@ -637,7 +650,7 @@ function NowPlaying() {
         </div>
         <div>
           <div className="npwavewrap">
-            <Wave peaks={v?.peaks} time={pl.time} duration={pl.duration} onSeek={pl.seek} height={52} />
+            <Wave version={v} time={pl.time} duration={pl.duration} onSeek={pl.seek} height={52} />
             {composing && pinAt != null && pl.duration > 0 && <span className="nppin" style={{ left: `${Math.min(100, (pinAt / pl.duration) * 100)}%` }} aria-hidden="true" />}
             {/* comments on the waveform, SoundCloud style: a dot where each one sits, and a bubble as the song passes it */}
             {pl.duration > 0 && waveNotes.map((n) => (

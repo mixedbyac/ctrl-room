@@ -83,30 +83,43 @@ export function PlayerProvider({ eng, children }) {
       a = onlyOne(new Audio());
       a.preload = 'metadata'; // just the header until it's the one playing (or next up): big WAVs shouldn't all download at once
       a.volume = 1;
-      a.src = u;
-      a.addEventListener('ended', () => { if (!a._handed && curRef.current?.versionId === v.id) nextRef.current?.(true); });
-      a.addEventListener('loadedmetadata', () => { if (curRef.current?.versionId === v.id) setDuration(a.duration || 0); });
+      a.src = u; a._v = v;
+      a.addEventListener('ended', () => { if (!a._handed && curRef.current?.versionId === a._v.id) nextRef.current?.(true); });
+      a.addEventListener('loadedmetadata', () => { if (curRef.current?.versionId === a._v.id) setDuration(a.duration || 0); });
       // the one you hear ran short of data: give it all the bandwidth (pause the silent ones until it has a cushion again)
-      const starved = () => { if (curRef.current?.versionId !== v.id) return; Object.values(audios.current).forEach((x) => { if (x !== a && x.muted && !x.paused) x.pause(); }); warm.current = performance.now() + 5000; };
+      const starved = () => { if (curRef.current?.versionId !== a._v.id) return; Object.values(audios.current).forEach((x) => { if (x !== a && x.muted && !x.paused) x.pause(); }); warm.current = performance.now() + 5000; };
       a.addEventListener('waiting', starved); a.addEventListener('stalled', starved);
-      a.addEventListener('ctrl-room:stopped', () => { if (a._handed) return; if (curRef.current?.versionId === v.id) { stopAll(); setPlaying(false); } }); // something else started playing (not our own hand-off to the next song)
+      a.addEventListener('ctrl-room:stopped', () => { if (a._handed) return; if (curRef.current?.versionId === a._v.id) { stopAll(); setPlaying(false); } }); // something else started playing (not our own hand-off to the next song)
       // runs off the audio clock, which keeps going with the screen off (the frame loop doesn't): line up the next song, and hand off to it
-      a.addEventListener('timeupdate', () => nearEndRef.current?.(a, v.id));
+      a.addEventListener('timeupdate', () => nearEndRef.current?.(a, a._v.id));
       a.addEventListener('seeking', () => { clearTimeout(a._handTimer); a._handSched = false; });
       // link expired (left paused a long time): get a fresh one and carry on from the same spot
       a.addEventListener('error', async () => {
         if (a._renewing) return;
         a._renewing = true;
-        const at = a.currentTime || 0, wasOn = curRef.current?.versionId === v.id;
-        delete urls.current[v.storage_path];
-        await signed([v.storage_path]);
-        const fresh = urls.current[v.storage_path]?.url;
+        const vv = a._v, at = a.currentTime || 0, wasOn = curRef.current?.versionId === vv.id;
+        delete urls.current[vv.storage_path];
+        await signed([vv.storage_path]);
+        const fresh = urls.current[vv.storage_path]?.url;
         if (fresh) { a.src = fresh; a.addEventListener('loadedmetadata', () => { try { a.currentTime = at; } catch {} if (wasOn) a.play().catch(() => {}); a._renewing = false; }, { once: true }); }
       });
       audios.current[v.id] = a;
     }
     return a;
   }, []);
+  // phones: carry on in the SAME audio element, loading the next song into it. iPhone only lets an element that's already been
+  // playing start again on its own (screen off, or in another app); a fresh one needs a tap, so moving on with a new one stopped.
+  const adopt = (a, v) => {
+    const u = urls.current[v.storage_path]?.url;
+    if (!a || !u) return false;
+    const old = audios.current[v.id];
+    if (old && old !== a) { try { old.pause(); old.removeAttribute('src'); old.load(); } catch {} }
+    Object.keys(audios.current).forEach((k) => { if (audios.current[k] === a) delete audios.current[k]; });
+    a._v = v; a._handed = false; a._handSched = false; clearTimeout(a._handTimer);
+    a.preload = 'auto'; a.muted = false; a.src = u;
+    audios.current[v.id] = a;
+    return true;
+  };
 
   const curAudio = () => {
     const c = curRef.current;
@@ -136,7 +149,7 @@ export function PlayerProvider({ eng, children }) {
   const aheadOf = (a) => { try { const t = a.currentTime; for (let k = 0; k < a.buffered.length; k++) if (a.buffered.start(k) <= t + 0.1 && a.buffered.end(k) >= t) return a.buffered.end(k) - t; } catch {} return 0; };
 
   /** Load a song (by id or object) and play it. */
-  const play = useCallback(async ({ songId, song, project, versions, versionId, at = 0, queue: q, autoplay = true, handoff = null }) => {
+  const play = useCallback(async ({ songId, song, project, versions, versionId, at = 0, queue: q, autoplay = true, handoff = null, reuse = null }) => {
     const sb = supabase();
     let s = song, p = project, vs = versions;
     const id = songId || s?.id;
@@ -153,7 +166,9 @@ export function PlayerProvider({ eng, children }) {
     if (!vs.length) return false; // nothing playable (no mix yet, just files from the Portal): the caller moves on
     await signed(vs.map((v) => v.storage_path));
     const v = vs.find((x) => x.id === versionId) || currentMix(s, vs) || vs[vs.length - 1];
-    Object.values(audios.current).forEach((x) => { if (x !== handoff) x.pause(); });
+    // phones moving on by themselves: same element, next song, and start it right now (still inside the end-of-song moment)
+    if (reuse && adopt(reuse, v) && autoplay) reuse.play().then(() => setPlaying(true)).catch(() => {});
+    Object.values(audios.current).forEach((x) => { if (x !== handoff && x !== reuse) x.pause(); });
     const next = { song: s, project: p, versions: vs, versionId: v.id };
     curRef.current = next;
     setCurrent(next);
@@ -296,7 +311,8 @@ export function PlayerProvider({ eng, children }) {
     for (let k = i + dir; k >= 0 && k < ids.length; k += dir) {
       const to = ids[k];
       const pre = nextData.current?.songId === to && nextData.current.versions ? nextData.current : null; // already fetched near the end of the last song
-      if (await play(pre ? { songId: to, song: pre.song, project: pre.project, versions: pre.versions, queue: ids } : { songId: to, queue: ids })) return;
+      const reuse = auto && touch.current ? curAudio() : null; // phones: keep the element that's been playing (see adopt)
+      if (await play(pre ? { songId: to, song: pre.song, project: pre.project, versions: pre.versions, queue: ids, reuse } : { songId: to, queue: ids, reuse })) return;
     }
     if (auto) setPlaying(false);
   }, [queue, play, seek]); // eslint-disable-line
@@ -320,7 +336,7 @@ export function PlayerProvider({ eng, children }) {
     if (!s) { nextData.current = { after: c.song.id }; return; }
     await signed(list.map((v) => v.storage_path));
     const v = currentMix(s, list) || list[list.length - 1];
-    const a = audioFor(v); if (a) { a.preload = 'auto'; try { a.load(); } catch {} }
+    const a = touch.current ? null : audioFor(v); if (a) { a.preload = 'auto'; try { a.load(); } catch {} }
     nextData.current = { after: c.song.id, songId: to, song: s, project: s.projects, versions: list, versionId: v.id, audio: a };
   }, [queue, signed, audioFor]);
   const nextRef = useRef(null);

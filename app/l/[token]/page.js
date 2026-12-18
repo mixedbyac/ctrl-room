@@ -305,19 +305,35 @@ export default function SharedListen() {
     if (first.readyState >= 3) isReady();
     const all = Object.values(els);
     const onMeta = (e) => { if (e.target === audio.current) setDur(e.target.duration || cur.version.duration || 0); };
-    const onEnd = (e) => { if (e.target !== audio.current || e.target._handed) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { autoNext.current = true; setIdx(idx + 1); } else setPlaying(false); }; // the next song starts once its player is set up (below)
+    const onEnd = (e) => {
+      if (e.target !== audio.current || e.target._handed) return;
+      all.forEach((x) => x.pause()); report();
+      if (idx >= songs.length - 1) { setPlaying(false); return; }
+      if (isTouch()) {
+        // phones: load the next song into this same element and start it now. iPhone lets an element that was already
+        // playing carry on by itself (screen off, or in another app); a fresh one would need a tap
+        const x = e.target, nv = songs[idx + 1].version;
+        const pre = preloaded.current[nv.url]; if (pre && pre !== x) { try { pre.src = ''; } catch {} }
+        x._keep = true; x._handSched = false; clearTimeout(x._handTimer);
+        x.muted = false; x.preload = 'auto'; x.src = nv.url; preloaded.current[nv.url] = x;
+        x.play().catch(() => {});
+        setIdx(idx + 1);
+        return;
+      }
+      autoNext.current = true; setIdx(idx + 1); // the next song starts once its player is set up (below)
+    };
     const onStopped = (e) => { if (e.target._handed) return; if (e.target === audio.current) { all.forEach((x) => x.pause()); setPlaying(false); } }; // another player or tab started
     // last stretch of the song: load the next one (only once this one is fully in, so it can't take its bandwidth), and time the
     // hand-off. Runs from the audio's own clock too, so it still happens with the phone asleep (the frame loop stops then)
     const nearEnd = (a) => {
       if (a !== audio.current || a.paused || !a.duration || idx >= songs.length - 1) return;
       const rem = a.duration - a.currentTime;
-      if (rem < 25 && (aheadOf(a) >= rem - 0.5 || rem < 10)) {
+      if (!isTouch() && rem < 25 && (aheadOf(a) >= rem - 0.5 || rem < 10)) {
         const nx = songs[idx + 1];
         // the version that will play buffers fully; on computers its other versions fetch just their headers
         (isTouch() ? [nx.version] : nx.vlist?.length ? nx.vlist : [nx.version]).forEach((v) => { const u = v.url; if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = v.id === nx.version.id ? 'auto' : 'metadata'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
       }
-      if (rem < 1.6 && !a._handSched && !a._handed) { a._handSched = true; clearTimeout(a._handTimer); a._handTimer = setTimeout(() => handOff(a), Math.max(0, (rem - 0.06) * 1000)); }
+      if (!isTouch() && rem < 1.6 && !a._handSched && !a._handed) { a._handSched = true; clearTimeout(a._handTimer); a._handTimer = setTimeout(() => handOff(a), Math.max(0, (rem - 0.06) * 1000)); }
     };
     // hand off while this song is still playing: iPhone lets the next one start then, even asleep (not once everything has stopped)
     const handOff = (a) => {
@@ -367,7 +383,7 @@ export default function SharedListen() {
     setDur(cur.version.duration || 0);
     return () => {
       clearTimeout(cap); cancelAnimationFrame(raf);
-      all.forEach((x) => { clearTimeout(x._handTimer); x.removeEventListener('timeupdate', onTime); x.removeEventListener('seeking', onSeek); x.pause(); x.removeEventListener('loadedmetadata', onMeta); x.removeEventListener('ended', onEnd); x.removeEventListener('ctrl-room:stopped', onStopped); x.src = ''; });
+      all.forEach((x) => { clearTimeout(x._handTimer); x.removeEventListener('timeupdate', onTime); x.removeEventListener('seeking', onSeek); x.removeEventListener('loadedmetadata', onMeta); x.removeEventListener('ended', onEnd); x.removeEventListener('ctrl-room:stopped', onStopped); if (x._keep) { x._keep = false; return; } x.pause(); x.src = ''; }); // (_keep: carried over into the next song)
       report(); audio.current = null; bank.current = {};
     };
   }, [cur?.id]); // eslint-disable-line

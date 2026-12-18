@@ -131,6 +131,7 @@ export default function SongMenu({ song, versions = [], project, eng, canEdit, q
               {canDownload && <button role="menuitem" onClick={download}>Download {last.label}</button>}
               {eng && song.status === 'approved' && project?.id && <button role="menuitem" onClick={async () => { shut(); say('Sending the final file…'); try { const r = await api('/api/send-finals', { projectId: project.id, songIds: [song.id] }); say(`Sent ${song.title} to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}.`); } catch (e) { say(e.message); } }}>Send file to artist</button>}
               {eng && onUpdate && <button role="menuitem" onClick={() => { shut(); onUpdate(); }}>Post an update</button>}
+              {eng && project?.id && !project?.settings?.playlist && <button role="menuitem" onClick={async () => { shut(); say('Sending a reminder…'); try { const j = await api('/api/nudge', { projectId: project.id, songId: song.id }); say(j.sent ? `Reminder sent to ${j.to.join(', ')}` : j.reason); } catch (e) { say(e.message); } }}>Send a reminder</button>}
               {eng && <button role="menuitem" onClick={() => { shut(); mixIn.current?.click(); }}>Deliver new versions</button>}
               {(eng || canEdit) && !demo && <button role="menuitem" onClick={() => { shut(); demoIn.current?.click(); }}>Add a demo</button>}
               {eng && demo && <button role="menuitem" className="danger" onClick={() => { shut(); removeDemo(); }}>Delete the demo</button>}

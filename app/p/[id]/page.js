@@ -72,8 +72,9 @@ export default function ProjectPage() {
   // a song's comments, right on this page (?t=<song>&v=<version>): Back returns to the list where you were
   const [track, setTrack] = useState(null); // { songId, versionId }
   const listY = useRef(0);
+  const pushed = useRef(false); // did we open the song view ourselves (so browser Back can close it)?
   useEffect(() => {
-    const read = () => { const q = new URLSearchParams(window.location.search); const t = q.get('t'); setTrack(t ? { songId: t, versionId: q.get('v') } : null); };
+    const read = () => { const q = new URLSearchParams(window.location.search); const t = q.get('t'); if (!t) pushed.current = false; setTrack(t ? { songId: t, versionId: q.get('v') } : null); };
     read();
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);
@@ -81,11 +82,14 @@ export default function ProjectPage() {
   const openTrack = (songId, versionId = null) => {
     listY.current = window.scrollY;
     const q = new URLSearchParams(window.location.search); q.set('t', songId); if (versionId) q.set('v', versionId); else q.delete('v');
-    window.history.pushState(null, '', `${window.location.pathname}?${q}`);
+    if (q.get('t') && new URLSearchParams(window.location.search).get('t')) window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
+    else { window.history.pushState(null, '', `${window.location.pathname}?${q}`); pushed.current = true; }
     setTrack({ songId, versionId }); window.scrollTo(0, 0);
   };
   const closeTrack = () => {
-    if (new URLSearchParams(window.location.search).get('t')) window.history.back(); else setTrack(null);
+    // opened from a link or notification (nothing to go back to): drop ?t= from the address instead of leaving the page
+    if (pushed.current && new URLSearchParams(window.location.search).get('t')) { pushed.current = false; window.history.back(); }
+    else { const q = new URLSearchParams(window.location.search); q.delete('t'); q.delete('v'); window.history.replaceState(null, '', `${window.location.pathname}${q.toString() ? `?${q}` : ''}`); setTrack(null); }
     setTimeout(() => window.scrollTo(0, listY.current), 30);
   };
   const trackVersion = (versionId) => {
@@ -517,6 +521,14 @@ function AddPlus({ p, onSaved, onPick, unpaid }) {
     onSaved?.();
   };
   const [pl, setPl] = useState(isPlaylist(p));
+  // "Remind client": first tap asks, second sends the waiting-on-your-notes email now
+  const [rm, setRm] = useState('');
+  const remind = async () => {
+    if (rm !== 'arm') { setRm('arm'); setTimeout(() => setRm((x) => (x === 'arm' ? '' : x)), 4000); return; }
+    setRm('sending');
+    try { const j = await api('/api/nudge', { projectId: p.id }); setRm(j.sent ? `Sent to ${j.to.join(', ')}${j.off.length ? ` (${j.off.length} turned reminders off)` : ''}` : j.reason); }
+    catch (e) { setRm(e.message); }
+  };
   const [plMsg, setPlMsg] = useState('');
   useEffect(() => { setPl(isPlaylist(p)); }, [p?.settings?.playlist]); // eslint-disable-line
   const togglePl = async () => {
@@ -552,6 +564,7 @@ function AddPlus({ p, onSaved, onPick, unpaid }) {
           <Row k="demo" icon="◐" title="Add demos" />
           <Row k="request" icon="⇣" title="Request files" />
           <Row k="update" icon="✉" title="Post an update" />
+          {!isPlaylist(p) && <button role="menuitem" className="pmdl" onClick={remind} disabled={rm === 'sending'}><span className="pmi">⏰</span><span><b>{rm === 'arm' ? 'Tap again to send' : 'Remind client'}</b><small>{rm && rm !== 'arm' ? (rm === 'sending' ? 'Sending…' : rm) : 'Email: “we’re waiting on your notes”'}</small></span></button>}
           <span className="pmsep" role="separator" />
           <Row k="share" icon="@" title="Client access" />
           <button role="menuitemcheckbox" aria-checked={dl} className="pmdl" onClick={toggleDl} title={dlMsg || (dl ? 'The artist’s team can download mixes' : 'They can listen, not download')}><span className="pmi">↓</span><span><b>Downloads</b>{dlMsg && <small>{dlMsg}</small>}</span><span className={`switch sm ${dl ? 'on' : ''}`} aria-hidden="true"><i /></span></button>

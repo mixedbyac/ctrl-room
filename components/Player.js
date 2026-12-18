@@ -89,7 +89,10 @@ export function PlayerProvider({ eng, children }) {
       // the one you hear ran short of data: give it all the bandwidth (pause the silent ones until it has a cushion again)
       const starved = () => { if (curRef.current?.versionId !== v.id) return; Object.values(audios.current).forEach((x) => { if (x !== a && x.muted && !x.paused) x.pause(); }); warm.current = performance.now() + 5000; };
       a.addEventListener('waiting', starved); a.addEventListener('stalled', starved);
-      a.addEventListener('ctrl-room:stopped', () => { if (curRef.current?.versionId === v.id) { stopAll(); setPlaying(false); } }); // something else started playing
+      a.addEventListener('ctrl-room:stopped', () => { if (a._handed) return; if (curRef.current?.versionId === v.id) { stopAll(); setPlaying(false); } }); // something else started playing (not our own hand-off to the next song)
+      // runs off the audio clock, which keeps going with the screen off (the frame loop doesn't): line up the next song, and hand off to it
+      a.addEventListener('timeupdate', () => nearEndRef.current?.(a, v.id));
+      a.addEventListener('seeking', () => { clearTimeout(a._handTimer); a._handSched = false; });
       // link expired (left paused a long time): get a fresh one and carry on from the same spot
       a.addEventListener('error', async () => {
         if (a._renewing) return;
@@ -157,7 +160,7 @@ export function PlayerProvider({ eng, children }) {
     if (q) setQueue(q);
     const a = audioFor(v);
     if (!a) return false;
-    a.preload = 'auto';
+    a.preload = 'auto'; a._handSched = false; clearTimeout(a._handTimer);
     if (handoff && a === handoff && !a.paused) { setDuration(a.duration || v.duration || 0); setPlaying(true); return true; } // already rolling from the end of the last song
     // the other versions get ready too (just the start; they buffer around the playhead as the song plays)
     vs.forEach((x) => { if (x.id !== v.id) { const o = audioFor(x); if (o && o.paused && o.readyState < 2) o.preload = 'metadata'; } });
@@ -322,6 +325,34 @@ export function PlayerProvider({ eng, children }) {
   }, [queue, signed, audioFor]);
   const nextRef = useRef(null);
   nextRef.current = (auto) => step(1, auto);
+  // hand off to the next song while this one is still playing (iPhone lets a new song start then, even with the screen off;
+  // once everything has stopped it needs a tap)
+  const handOffRef = useRef(null);
+  handOffRef.current = (a) => {
+    if (!a || a._handed || a.paused) return;
+    const n = nextData.current?.after === curRef.current?.song?.id ? nextData.current : null, b = n?.audio; // only the song lined up after this one
+    if (!b || b.readyState < 3) return; // not ready: the normal end-of-song step runs instead
+    a._handed = true;
+    try { b.currentTime = 0; } catch {}
+    b.muted = false;
+    // only let go of this song once the next one is really playing (phones can refuse)
+    b.play().then(() => {
+      play({ songId: n.songId, song: n.song, project: n.project, versions: n.versions, versionId: n.versionId, queue: queue.length ? queue : undefined, handoff: b });
+      setTimeout(() => { a.pause(); a._handed = false; a._handSched = false; }, 120);
+    }).catch(() => { a._handed = false; });
+  };
+  // on the audio clock (works with the screen off): get the next song ready near the end, and time the hand-off
+  const nearEndRef = useRef(null);
+  nearEndRef.current = (a, vid) => {
+    if (curRef.current?.versionId !== vid || a.paused || !a.duration) return;
+    const rem = a.duration - a.currentTime;
+    if (rem < 25 && (aheadOf(a) >= rem - 0.5 || rem < 10)) prepareNext();
+    if (rem < 1.6 && !a._handSched && !a._handed) {
+      a._handSched = true;
+      clearTimeout(a._handTimer);
+      a._handTimer = setTimeout(() => handOffRef.current?.(a), Math.max(0, (rem - 0.06) * 1000));
+    }
+  };
 
   /* frame loop: time, turntable, listen tracking */
   const rot = useRef({ angle: 0, vel: 0, last: 0, lastSet: 0 });
@@ -345,19 +376,7 @@ export function PlayerProvider({ eng, children }) {
       // line up the next song near the end, but only once this one is fully downloaded, so it never competes for bandwidth
       if (a && playing && a.duration && a.duration - a.currentTime < 25 && (aheadOf(a) >= a.duration - a.currentTime - 0.5 || a.duration - a.currentTime < 6)) prepareNext();
       // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
-      if (a && playing && !a.paused && a.duration && a.duration - a.currentTime < 0.09 && !a._handed) {
-        const n = nextData.current?.after === curRef.current?.song?.id ? nextData.current : null, b = n?.audio; // only the song lined up after this one
-        if (b && b.readyState >= 3) {
-          a._handed = true;
-          try { b.currentTime = 0; } catch {}
-          b.muted = false;
-          // only let go of this song once the next one is really playing (phones can refuse); otherwise the normal end-of-song step runs
-          b.play().then(() => {
-            play({ songId: n.songId, song: n.song, project: n.project, versions: n.versions, versionId: n.versionId, queue: queue.length ? queue : undefined, handoff: b });
-            setTimeout(() => { a.pause(); a._handed = false; }, 120);
-          }).catch(() => { a._handed = false; });
-        }
-      }
+      if (a && playing && !a.paused && a.duration && a.duration - a.currentTime < 0.09 && !a._handed) handOffRef.current?.(a);
       if (!playing && Math.abs(r.vel) < 0.001) { r.last = 0; return; } // nothing moving: stop until play starts again (saves battery)
       raf = requestAnimationFrame(loop);
     };

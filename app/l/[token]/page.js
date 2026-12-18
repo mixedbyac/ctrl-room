@@ -306,7 +306,32 @@ export default function SharedListen() {
     const all = Object.values(els);
     const onMeta = (e) => { if (e.target === audio.current) setDur(e.target.duration || cur.version.duration || 0); };
     const onEnd = (e) => { if (e.target !== audio.current || e.target._handed) return; all.forEach((x) => x.pause()); report(); if (idx < songs.length - 1) { autoNext.current = true; setIdx(idx + 1); } else setPlaying(false); }; // the next song starts once its player is set up (below)
-    const onStopped = (e) => { if (e.target === audio.current) { all.forEach((x) => x.pause()); setPlaying(false); } }; // another player or tab started
+    const onStopped = (e) => { if (e.target._handed) return; if (e.target === audio.current) { all.forEach((x) => x.pause()); setPlaying(false); } }; // another player or tab started
+    // last stretch of the song: load the next one (only once this one is fully in, so it can't take its bandwidth), and time the
+    // hand-off. Runs from the audio's own clock too, so it still happens with the phone asleep (the frame loop stops then)
+    const nearEnd = (a) => {
+      if (a !== audio.current || a.paused || !a.duration || idx >= songs.length - 1) return;
+      const rem = a.duration - a.currentTime;
+      if (rem < 25 && (aheadOf(a) >= rem - 0.5 || rem < 10)) {
+        const nx = songs[idx + 1];
+        // the version that will play buffers fully; on computers its other versions fetch just their headers
+        (isTouch() ? [nx.version] : nx.vlist?.length ? nx.vlist : [nx.version]).forEach((v) => { const u = v.url; if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = v.id === nx.version.id ? 'auto' : 'metadata'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
+      }
+      if (rem < 1.6 && !a._handSched && !a._handed) { a._handSched = true; clearTimeout(a._handTimer); a._handTimer = setTimeout(() => handOff(a), Math.max(0, (rem - 0.06) * 1000)); }
+    };
+    // hand off while this song is still playing: iPhone lets the next one start then, even asleep (not once everything has stopped)
+    const handOff = (a) => {
+      if (a._handed || a.paused || a !== audio.current || idx >= songs.length - 1) return;
+      const b = preloaded.current[songs[idx + 1].version.url];
+      if (!b || b.readyState < 3) return;
+      a._handed = true;
+      try { b.currentTime = 0; } catch {}
+      b.muted = false;
+      b.play().then(() => { a.muted = true; report(); setIdx(idx + 1); }).catch(() => { a._handed = false; });
+    };
+    const onTime = (e) => nearEnd(e.target);
+    const onSeek = (e) => { clearTimeout(e.target._handTimer); e.target._handSched = false; };
+    all.forEach((x) => { x.addEventListener('timeupdate', onTime); x.addEventListener('seeking', onSeek); });
     const onStarve = (e) => { if (e.target === audio.current) { all.forEach((x) => { if (x !== e.target && x.muted && !x.paused) x.pause(); }); lastSync = performance.now() + 5000; } }; // the one you hear ran short: it gets all the bandwidth
     all.forEach((x) => { x.addEventListener('waiting', onStarve); x.addEventListener('stalled', onStarve); });
     all.forEach((x) => { x.addEventListener('loadedmetadata', onMeta); x.addEventListener('ended', onEnd); x.addEventListener('ctrl-room:stopped', onStopped); });
@@ -319,22 +344,9 @@ export default function SharedListen() {
       if (a) {
         // update the screen ~5 times a second (every frame made phones too busy to respond to taps)
         if (now - lastSet > (a.paused ? 120 : 200)) { lastSet = now; setTime((prev) => (Math.abs(prev - a.currentTime) > 0.05 ? a.currentTime : prev)); }
-        // last stretch of the song: start loading the next one so it begins with no gap
-        if (!a.paused && a.duration && a.duration - a.currentTime < 25 && idx < songs.length - 1 && (aheadOf(a) >= a.duration - a.currentTime - 0.5 || a.duration - a.currentTime < 6)) { // only once this song is fully in, so the next can't take its bandwidth
-          const nx = songs[idx + 1];
-          // the version that will play buffers fully; its other versions only fetch their headers (they fill in once it's playing)
-          (isTouch() ? [nx.version] : nx.vlist?.length ? nx.vlist : [nx.version]).forEach((v) => { const u = v.url; if (!preloaded.current[u]) { const x = onlyOne(new Audio()); x.preload = v.id === nx.version.id ? 'auto' : 'metadata'; x.muted = true; x.src = u; preloaded.current[u] = x; } });
-        }
+        nearEnd(a);
         // back to back with no gap: the next song (already buffered) starts in the last few milliseconds of this one
-        if (!a.paused && !a._handed && a.duration && a.duration - a.currentTime < 0.09 && idx < songs.length - 1) {
-          const b = preloaded.current[songs[idx + 1].version.url];
-          if (b && b.readyState >= 3) {
-            a._handed = true;
-            try { b.currentTime = 0; } catch {}
-            b.muted = false;
-            b.play().then(() => { a.muted = true; report(); setIdx(idx + 1); }).catch(() => { a._handed = false; });
-          }
-        }
+        if (!a.paused && !a._handed && a.duration && a.duration - a.currentTime < 0.09) handOff(a);
         // keep the silent versions lined up with the one you hear
         if (!a.paused && now - lastSync > 1000 && aheadOf(a) > 20) { // only once the song you hear has a healthy cushion, so the silent one can't make it stutter
           lastSync = now;
@@ -355,7 +367,7 @@ export default function SharedListen() {
     setDur(cur.version.duration || 0);
     return () => {
       clearTimeout(cap); cancelAnimationFrame(raf);
-      all.forEach((x) => { x.pause(); x.removeEventListener('loadedmetadata', onMeta); x.removeEventListener('ended', onEnd); x.removeEventListener('ctrl-room:stopped', onStopped); x.src = ''; });
+      all.forEach((x) => { clearTimeout(x._handTimer); x.removeEventListener('timeupdate', onTime); x.removeEventListener('seeking', onSeek); x.pause(); x.removeEventListener('loadedmetadata', onMeta); x.removeEventListener('ended', onEnd); x.removeEventListener('ctrl-room:stopped', onStopped); x.src = ''; });
       report(); audio.current = null; bank.current = {};
     };
   }, [cur?.id]); // eslint-disable-line

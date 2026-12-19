@@ -680,7 +680,7 @@ function NowPlaying() {
             <VersionPicker />
           ) : <span />}
           {!pl.eng && v && !/^demo/i.test(v.label || '') && (
-            <ApproveButton songId={c.song.id} versionId={v.id} label={v.label} title={c.song.title} approved={c.song.approved_version === v.id} />
+            <ApproveButton songId={c.song.id} versionId={v.id} label={v.label} title={c.song.title} approved={c.song.approved_version === v.id} eng={pl.eng} />
           )}
           <span className="npicons">
             <button className={`npicon ${composing ? 'on' : ''}`} onClick={() => { if (composing) { setComposing(false); return; } setPinAt(pl.time); setComposing(true); }} aria-pressed={composing} aria-label={composing ? 'Close the comment box' : 'Comment at this moment'} title="Comment">

@@ -2730,3 +2730,19 @@ body.playing .mini .mart.spin { animation-play-state: running; }
 @media (max-width: 640px) { .ucard .path { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; font-size: 11px; margin-top: 8px; } }
 /* iPhone: pull bottom-pinned bars back down if iOS left the screen short after the keyboard (see lib/viewportfix.js) */
 @media (max-width: 900px) { .tabbar, .mini, .moresheet { margin-bottom: calc(-1 * var(--vvfix, 0px)); } }
+
+/* team approvals: who has signed off, under the Approve button */
+.apvwrap.col { flex-direction: column; align-items: flex-start; gap: 8px; }
+.apvwrap:has(.apvteam) { flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.apvteam { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.apvcount { font-weight: 600; color: var(--ink); opacity: .8; margin-right: 2px; font-variant-numeric: tabular-nums; }
+.apvwho { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 99px; background: rgba(255,255,255,.06); border: 1px solid var(--line); white-space: nowrap; }
+.apvwho i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .6; }
+.apvwho svg { width: 12px; height: 12px; color: #5fd08a; }
+.apvwho.yes { color: var(--ink); }
+.apvwho button { border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1; padding: 0 0 0 2px; cursor: pointer; }
+.apvwho button:hover { color: #ff6b6b; }
+.apvundo { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.apvundo:hover { color: var(--ink); }
+.apvbtn.done.mine { background: rgba(95,208,138,.16); color: #7fe0a4; }
+.apvwrap.col, .apvwrap.col:has(.apvteam) { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }

@@ -1,4 +1,5 @@
 'use client';
+import ApproveButton from '@/components/ApproveButton';
 import { showFor } from '@/lib/hidden';
 import { warmMp3 } from '@/lib/mp3client';
 import { useLive } from '@/lib/live';
@@ -261,15 +262,17 @@ function Decision({ eng, song, v, versions, notes, reload, setMsg, setTab }) {
   const sb = supabase();
   if (eng) {
     const ap = versions.find((x) => x.id === song.approved_version);
-    return <div className="decision"><span className="grow">{song.status === 'approved' ? <><b>{ap?.label} is signed off.</b></> : song.status === 'changes' ? <><b>The client asked for changes.</b> Their notes are in the Notes tab.</> : `Waiting on the client to review ${latestMix(versions)?.label}.`}</span></div>;
+    const cur = ap || latestMix(versions);
+    return <div className="decision"><span className="grow">{song.status === 'approved' ? <><b>{ap?.label} is signed off.</b></> : song.status === 'changes' ? <><b>The client asked for changes.</b> Their notes are in the Notes tab.</> : `Waiting on the client to review ${latestMix(versions)?.label}.`}
+      {cur && <span style={{ display: 'block', marginTop: 8 }}><ApproveButton songId={song.id} versionId={cur.id} label={cur.label} eng rosterOnly onDone={reload} /></span>}</span></div>;
   }
   const latest = latestMix(versions);
   if (isDemo(v)) {
     return <div className="decision"><span className="grow"><b>This is the demo,</b> the starting point. Flip to {latest?.label || 'a mix'} to hear how far it’s come.</span></div>;
   }
   if (song.status === 'approved' && song.approved_version === v.id) {
-    return <div className="decision"><span className="grow"><span className="dot approved">You approved {v.label}.</span> Your engineer has been notified.</span>
-      <button className="btn quiet" onClick={async () => { await sb.rpc('undo_approval', { p_song: song.id }); reload(); }}>Undo</button></div>;
+    return <div className="decision"><span className="grow"><span className="dot approved">{v.label} is approved.</span> Your engineer has been notified.</span>
+      <ApproveButton songId={song.id} versionId={v.id} label={v.label} title={song.title} approved onDone={reload} /></div>;
   }
   if (confirming) {
     return <div className="decision"><span className="grow"><b>Approve {v.label} as the final mix?</b> Your engineer moves on to masters.</span>
@@ -294,7 +297,7 @@ function Decision({ eng, song, v, versions, notes, reload, setMsg, setTab }) {
         if (error) return setErr(error.message);
         setErr(''); reload();
       }}>Request changes</button>
-      <button className="btn primary" onClick={() => { setErr(''); setConfirming(true); }}>Approve {v.label}</button>
+      <ApproveButton songId={song.id} versionId={v.id} label={v.label} title={song.title} approved={false} onDone={reload} />
       {err && <p className="msg">{err}</p>}
     </div>
   );

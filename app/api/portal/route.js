@@ -1,4 +1,5 @@
 import { limit } from '@/lib/ratelimit';
+import { refTargets, refKey, realSongId } from '@/lib/portalref';
 import { admin, userFrom, canSee, isEngineer, json, fail, setConfig } from '@/lib/server';
 import { TITLES } from '@/lib/titles';
 import { fetchSpotifyArtist, spotifyArtistId } from '@/lib/spotify';
@@ -46,10 +47,12 @@ export async function POST(req) {
   } else {
     // a first send through the Portal (no project yet) makes its project and songs right away, so the demo and notes have a home
     const t = b.project || {};
-    const fallback = songs.length === 1 ? String(songs[0].title).trim() : `${artist} – ${songs.length} songs`;
+    const tg = refTargets(songs.map((s) => s.title)), realN = tg.filter((x) => x < 0).length; // a reference/demo of a song isn't a song
+    const first = songs[tg.findIndex((x) => x < 0)] || songs[0];
+    const fallback = realN <= 1 ? String(first.title).trim() : `${artist} – ${realN} songs`;
     const title = (String(t.title || '').trim() || fallback).slice(0, 120);
     const { data: p, error } = await db.from('projects').insert({
-      title, artist, type: ['Single', 'EP', 'Album', 'Mixtape'].includes(t.type) ? t.type : 'Single',
+      title, artist, type: ['Single', 'EP', 'Album', 'Mixtape'].includes(t.type) ? t.type : realN <= 1 ? 'Single' : realN <= 6 ? 'EP' : 'Album',
       release: t.release || null, seed: Number(t.seed) || Math.floor(Math.random() * 1e9),
       contact_name: name, client_email: email, phone: phone || null,
     }).select().single();
@@ -60,7 +63,9 @@ export async function POST(req) {
   const { data: existing } = await db.from('songs').select('id,title,position').eq('project_id', project.id);
   let pos = (existing || []).reduce((m, s) => Math.max(m, s.position), -1);
   const out = [];
-  for (const s of songs) {
+  const targets = refTargets(songs.map((s) => s.title));
+  for (const [i, s] of songs.entries()) {
+    if (targets[i] >= 0) { out.push(null); continue; } // references: after their song exists (below)
     const title = String(s.title).trim().slice(0, 120);
     const match = (existing || []).find((x) => x.title.toLowerCase() === title.toLowerCase());
     const info = {
@@ -80,6 +85,8 @@ export async function POST(req) {
     }
   }
 
+  // a reference/demo/rough of a song: no song of its own. Its files go in a Reference folder under that song
+  songs.forEach((s, i) => { if (targets[i] >= 0 && out[targets[i]]) { const m = out[targets[i]]; out[i] = { songId: refKey(m.songId, i), title: String(s.title).trim().slice(0, 120), refOf: m.title, folderSong: m.title, sub: 'Reference' }; } });
   const { data: up, error: upErr } = await db.from('uploads').insert({
     project_id: project.id, name, email, phone: phone || null, artist, message: [deadline ? `Needed by ${deadline}.` : '', String(b.message || '')].filter(Boolean).join(' ').slice(0, 2000),
     songs: out.map((s) => ({ ...s, files: 0, bytes: 0 })),
@@ -112,13 +119,16 @@ const songInfo = (s, deadline) => ({
 // Held send: only an uploads row (files still go to Dropbox). The engineer's "Add to projects" makes the project and songs.
 async function holdSend(db, { b, project, name, email, phone, artist, songs, deadline }) {
   const t = b.project || {};
-  const fallback = songs.length === 1 ? String(songs[0].title).trim() : `${artist} – ${songs.length} songs`;
+  const tg0 = refTargets(songs.map((s) => s.title)), realN = tg0.filter((x) => x < 0).length, first = songs[tg0.findIndex((x) => x < 0)] || songs[0];
+  const fallback = realN <= 1 ? String(first.title).trim() : `${artist} – ${realN} songs`; // a reference of a song isn't a song
   const title = project ? project.title : (String(t.title || '').trim() || fallback).slice(0, 120);
   const hold = {
-    title, type: t.type || (songs.length <= 1 ? 'Single' : songs.length <= 6 ? 'EP' : 'Album'), release: t.release || null,
+    title, type: t.type || (realN <= 1 ? 'Single' : realN <= 6 ? 'EP' : 'Album'), release: t.release || null,
     seed: Number(t.seed) || Math.floor(Math.random() * 1e9), spotify: b.spotify ? String(b.spotify).slice(0, 300) : null,
   };
-  const entries = songs.map((s, i) => ({ songId: `h${i + 1}`, title: String(s.title).trim().slice(0, 120), held: true, hold, info: songInfo(s, deadline), files: 0, bytes: 0 }));
+  const tg = refTargets(songs.map((s) => s.title));
+  const entries = songs.map((s, i) => ({ songId: `h${i + 1}`, title: String(s.title).trim().slice(0, 120), held: true, hold, info: songInfo(s, deadline), files: 0, bytes: 0,
+    ...(tg[i] >= 0 ? { refIdx: tg[i], refOf: String(songs[tg[i]].title).trim(), folderSong: String(songs[tg[i]].title).trim(), sub: 'Reference' } : {}) })); // a reference/demo of another song in the send
   const { data: up, error } = await db.from('uploads').insert({
     project_id: project?.id || null, name, email: email || null, phone: phone || null, artist,
     message: [deadline ? `Needed by ${deadline}.` : '', String(b.message || '')].filter(Boolean).join(' ').slice(0, 2000),

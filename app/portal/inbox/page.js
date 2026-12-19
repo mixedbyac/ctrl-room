@@ -152,7 +152,7 @@ export default function Inbox() {
                 {u.message && <p className="msgq">“{u.message}”</p>}
                 <ul className="songsent">
                   {(u.songs || []).map((s) => (
-                    <li key={s.songId}><b>{s.held ? s.title : <Link href={`/s/${s.songId}`}>{s.title}</Link>}</b><span className="m">{s.files ? `${s.files} files · ${fmtBytes(s.bytes)}` : 'No files yet'}</span>
+                    <li key={s.songId}><b>{s.held ? s.title : <Link href={`/s/${String(s.songId).split(':')[0]}`}>{s.title}</Link>}{s.refOf && <span className="m" style={{ fontWeight: 400 }}> · reference for {s.refOf}</span>}</b><span className="m">{s.files ? `${s.files} files · ${fmtBytes(s.bytes)}` : 'No files yet'}</span>
                       {s.files && s.folder ? <span className="path">Dropbox › {s.folder.replace(/^\//, '').replace(/\//g, ' / ')}</span> : null}</li>
                   ))}
                 </ul>

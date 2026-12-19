@@ -1,4 +1,5 @@
 import { limit } from '@/lib/ratelimit';
+import { realSongId } from '@/lib/portalref';
 import { admin, json, fail, sendText, dropboxFolder, userFrom, isEngineer } from '@/lib/server';
 import { portalReceipt, alertEngineers } from '@/lib/invite';
 import { sendTitle } from '@/lib/heldsend';
@@ -22,13 +23,17 @@ export async function POST(req) {
 
   const songs = await Promise.all((up.songs || []).map(async (s) => {
     const r = b.results.find((x) => x.songId === s.songId) || {};
-    return { ...s, files: Number(r.files) || 0, bytes: Number(r.bytes) || 0, folder: await dropboxFolder(up.artist, p?.title, s.title, up.created_at).catch(() => s.folder || null) };
+    return { ...s, files: Number(r.files) || 0, bytes: Number(r.bytes) || 0, folder: await dropboxFolder(up.artist, p?.title, s.folderSong || s.title, up.created_at).then((f) => (s.sub ? `${f}/${s.sub}` : f)).catch(() => s.folder || null) };
   }));
   await db.from('uploads').update({ songs }).eq('id', up.id).then(() => {}, () => {});
 
   const total = songs.reduce((n, s) => n + (s.files || 0), 0);
   for (const s of songs) try {
     if (s.held) continue; // waits in the Portal inbox until the engineer adds it
+    if (s.refOf) { // a reference for one of the songs: note it on that song (it isn't a song of its own)
+      if (s.files) await db.from('updates').insert({ song_id: realSongId(s.songId), from_client: !self, body: `Sent a reference (${s.files} file${s.files > 1 ? 's' : ''}, ${fmtBytes(s.bytes)}): “${s.title}”.` });
+      continue;
+    }
     if (s.files) {
       const { data: song } = await db.from('songs').select('received_at').eq('id', s.songId).single();
       await db.from('songs').update({ received_at: song?.received_at || today, files_summary: `${s.files} files · ${fmtBytes(s.bytes)}` }).eq('id', s.songId);
@@ -41,7 +46,7 @@ export async function POST(req) {
 
   if (self) {
     await db.from('uploads').update({ downloaded_at: new Date().toISOString(), archived: true }).eq('id', up.id).then(() => {}, () => {});
-    for (const s of songs) if (s.files && !s.held) await db.from('songs').update({ downloaded_at: today }).eq('id', s.songId).then(() => {}, () => {});
+    for (const s of songs) if (s.files && !s.held && !s.refOf) await db.from('songs').update({ downloaded_at: today }).eq('id', s.songId).then(() => {}, () => {});
     return json({ ok: true, emailed: null });
   }
   // “your files were sent” email to whoever sent them (once per send), and a heads-up to the engineers

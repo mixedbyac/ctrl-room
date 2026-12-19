@@ -1,4 +1,5 @@
 import { limit } from '@/lib/ratelimit';
+import { refTargets, refKey, realSongId } from '@/lib/portalref';
 import { sendTitle } from '@/lib/heldsend';
 import { admin, json, fail, dropboxFolder, dropboxPath, dropboxChunk } from '@/lib/server';
 
@@ -40,7 +41,7 @@ export async function POST(req) {
       return json({ ok: true });
     }
     const p = { title: await sendTitle(db, up) };
-    const folder = await dropboxFolder(up.artist, p?.title, song.title, up.created_at);
+    const folder = `${await dropboxFolder(up.artist, p?.title, song.folderSong || song.title, up.created_at)}${song.sub ? `/${song.sub}` : ''}`; // a reference sits inside its song's folder
     const r = await dropboxChunk('finish', { session, offset, path: dropboxPath(folder, name), data });
     return json({ ok: true, path: r.path_display });
   } catch (e) {

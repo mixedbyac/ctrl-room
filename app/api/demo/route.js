@@ -1,4 +1,5 @@
 import { limit } from '@/lib/ratelimit';
+import { realSongId } from '@/lib/portalref';
 import { admin, userFrom, canSee, isEngineer, json, fail } from '@/lib/server';
 
 export const runtime = 'nodejs';
@@ -30,13 +31,14 @@ export async function POST(req) {
     await db.from('uploads').update({ songs }).eq('id', up.id);
     return json({ id: null, label: 'Demo' });
   }
+  const entryKey = String(b.songId); b.songId = realSongId(b.songId); // a reference's demo lands on its song
   const { data: song } = await db.from('songs').select('id, project_id, title').eq('id', b.songId).maybeSingle();
   if (!song) return fail('Unknown song.', 404);
 
   let who = 'client', ok = false;
   if (b.uploadId) {
     const { data: up } = await db.from('uploads').select('id, songs, created_at, project_id').eq('id', b.uploadId).maybeSingle();
-    ok = !!up && up.project_id === song.project_id && (up.songs || []).some((s) => s.songId === song.id) && Date.now() - new Date(up.created_at).getTime() < 24 * 3600 * 1000;
+    ok = !!up && up.project_id === song.project_id && (up.songs || []).some((s) => s.songId === song.id || s.songId === entryKey) && Date.now() - new Date(up.created_at).getTime() < 24 * 3600 * 1000;
   } else {
     const user = await userFrom(req);
     ok = !!user && (await canSee(user, song.project_id));
